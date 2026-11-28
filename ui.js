@@ -64,7 +64,7 @@ function setName(n,pid){
   cfg.nick=n;cfg.seats[0].name=n;saveCfg();saveProf();keepStorage();return true;
 }
 const hintCap=()=>typeof cfg.hints==='number'?cfg.hints:3; // 0 off, -1 unlimited, else per player per game
-const stamp=(cap=hintCap())=>{S.gid=Math.random().toString(36).slice(2,10);S.hintCap=cap;S.hintsUsed=Array(S.n).fill(0)};
+const stamp=(cap=hintCap())=>{S.gid=Math.random().toString(36).slice(2,10);S.startedAt=Date.now();S.hintCap=cap;S.hintsUsed=Array(S.n).fill(0)};
 const hintsLeft=v=>{const c=S.hintCap;if(c===undefined||c<0)return Infinity;return Math.max(0,c-((S.hintsUsed||[])[v]||0))};
 function hintBtn(v,myTurn){
   if(S.hintCap===0)return '';
@@ -224,7 +224,8 @@ function resultRecord(){
   const U=units(),bis=isB();
   return {gid:S.gid,at:Date.now(),game:bis?'bisca':'casino',teams:!!S.teams,n:S.n,to:bis?S.matchTo:S.target,
     players:[...Array(S.n).keys()].map(i=>({name:seatName(i),human:!!S.humans[i],unit:unitOf(i),pid:seatPid(i)})),
-    scores:U.map(u=>bis?S.games[u]:S.scores[u]),winner:S.result.winner,online:!!online,by:prof?prof.name:''};
+    scores:U.map(u=>bis?S.games[u]:S.scores[u]),winner:S.result.winner,online:!!online,by:prof?prof.name:'',
+    startedAt:S.startedAt||null,mins:S.startedAt?Math.round((Date.now()-S.startedAt)/60000):null,skin};
 }
 function queueLoad(){try{return JSON.parse(localStorage.getItem('cartas-results-q'))||[]}catch(e){return []}}
 function queueSave(q){try{localStorage.setItem('cartas-results-q',JSON.stringify(q.slice(-60)))}catch(e){}}
