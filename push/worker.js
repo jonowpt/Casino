@@ -1,4 +1,4 @@
-// Cartas turn alerts. A Cloudflare Worker that pokes a phone's push service so it shows "Your turn".
+// Cartas turn alerts. A Cloudflare Worker that pokes a phone's push service so it shows "Your turn". Deployed from GitHub (path: push).
 // Setup: paste this into a new Worker, add a secret called VAPID_PRIVATE (the key Jono was given), deploy.
 // The phone shows a fixed message (see sw.js), so nothing about the game travels through here.
 
