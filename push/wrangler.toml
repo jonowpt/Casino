@@ -1,0 +1,4 @@
+# Lets Cloudflare deploy the alerts worker straight from GitHub (root directory: push)
+name = "cartas-push"
+main = "worker.js"
+compatibility_date = "2026-11-01"
