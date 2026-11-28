@@ -2,6 +2,8 @@ const app=document.getElementById('app');
 let renaming=false,sheet=null,installEvt=null,screen='setup',sel={card:null,items:[]},showRules=false,showSkins=false,peek=null,quitArm=false,timer=null,hintNote='',online=false;
 const SKINS=[
   {id:'kitchen',name:'Kitchen table',note:'Late night, cream cloth, dishes still out',sw:'linear-gradient(135deg,#6d4024 0 22%,#e6dcc2 22% 100%)',c:['#f4f0e6','#9c2027']},
+  {id:'xmas',name:'Christmas',note:'Fairy lights, bolo rei and snow',sw:'repeating-linear-gradient(90deg,rgba(20,70,40,.6) 0 8px,transparent 8px 22px),repeating-linear-gradient(0deg,rgba(20,70,40,.6) 0 8px,transparent 8px 22px),#9e1622',c:['#fbf6ea','#a3121f']},
+  {id:'contrast',name:'High contrast',note:'Big, bold and easy to read',sw:'linear-gradient(135deg,#000 0 50%,#ffd400 50% 100%)',c:['#ffffff','#000000']},
   {id:'light',name:'Light',note:'Bright daytime kitchen',sw:'linear-gradient(135deg,#c8955f 0 22%,#f4eedd 22% 100%)',c:['#f4f0e6','#9c2027']},
   {id:'dark',name:'Dark',note:'Plain and easy on the eyes',sw:'#1c1f24',c:['#e9ebee','#2e3b52']},
   {id:'classic',name:'Casino',note:'Green felt and a brass rail',sw:'radial-gradient(#2f7d4c,#164428)',c:['#f4f0e6','#1d3e7a']},
@@ -71,7 +73,8 @@ function recordResult(){
   bk[kind].p++;if(won)bk[kind].w++;
   if(!online&&humans===1&&!isB()){st.streak=won?st.streak+1:0;st.best=Math.max(st.best,st.streak)}
   st.done=[...st.done,S.gid].slice(-40);
-  saveProf();
+  st.skins=st.skins||{};st.skins[skin]=(st.skins[skin]||0)+1;
+  saveProf();shareSkin();postResult();
 }
 function saveCfg(){try{localStorage.setItem('casino-cfg',JSON.stringify(cfg))}catch(e){}}
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
@@ -79,8 +82,37 @@ const clean=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- drawing helpers ---------- */
 function cardHTML(c){
-  const f=isFace(c);
-  return `<div class="card ${isRed(c)?'red':''} ${f?'face':''}" data-cid="${c.id}" aria-label="${rn(c.r)} of ${({S:'spades',H:'hearts',D:'diamonds',C:'clubs'})[c.s]}"><span class="tl">${rn(c.r)}<br>${SYM[c.s]}</span><span class="mid">${f?`<span>${rn(c.r)}</span>`:SYM[c.s]}</span><span class="br">${rn(c.r)}<br>${SYM[c.s]}</span></div>`;
+  const f=isFace(c),x=skin==='xmas'&&(f||c.r===1);
+  const mid=x?XFIG(c):f?`<span>${rn(c.r)}</span>`:SYM[c.s];
+  return `<div class="card s-${c.s} ${isRed(c)?'red':''} ${f?'face':''} ${x?'xfig':''}" data-cid="${c.id}" aria-label="${rn(c.r)} of ${({S:'spades',H:'hearts',D:'diamonds',C:'clubs'})[c.s]}"><span class="tl">${rn(c.r)}<br>${SYM[c.s]}</span><span class="mid">${mid}</span><span class="br">${rn(c.r)}<br>${SYM[c.s]}</span></div>`;
+}
+// Christmas court cards: Santa (K), Mrs Claus (Q), an elf (J); aces are a bauble. Suit colour runs through each figure.
+const XSKIN='#f6cba9',XCHEEK='#ef8f8f';
+function XFIG(c){
+  const red=isRed(c),k=red?'#c0122b':'#1d6b3a',k2=red?'#8e0d20':'#124a27';
+  const eyes=`<circle cx="25.5" cy="43" r="1.7" fill="#2a1a12"/><circle cx="34.5" cy="43" r="1.7" fill="#2a1a12"/><circle cx="21.5" cy="48" r="3" fill="${XCHEEK}" opacity=".75"/><circle cx="38.5" cy="48" r="3" fill="${XCHEEK}" opacity=".75"/>`;
+  let g='';
+  if(c.r===13)g=`<path d="M11 36 C14 18 30 8 46 10 C52 11 54 16 52 20 C46 16 42 22 47 36 Z" fill="#c0122b"/><path d="M40 13 C46 11 50 14 50 18" stroke="#8e0d20" stroke-width="2" fill="none"/><circle cx="51" cy="20" r="5.5" fill="#fff"/>
+    <circle cx="30" cy="44" r="12.5" fill="${XSKIN}"/>${eyes}<path d="M22 39.5q3.5-2.5 7 0M31 39.5q3.5-2.5 7 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M13 44 Q12 75 30 77 Q48 75 47 44 Q42 55 30 55 Q18 55 13 44 Z" fill="#fff"/><path d="M18 60q12 8 24 0M20 67q10 6 20 0" stroke="#e3e3e3" stroke-width="1.4" fill="none"/>
+    <ellipse cx="25" cy="52.5" rx="6" ry="3.2" fill="#fff"/><ellipse cx="35" cy="52.5" rx="6" ry="3.2" fill="#fff"/><circle cx="30" cy="48.5" r="2.8" fill="#e8907e"/>
+    <rect x="9" y="31" width="42" height="9" rx="4.5" fill="#fff"/><path d="M27 57q3 2 6 0" stroke="#b04040" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+  else if(c.r===12)g=`<circle cx="30" cy="22" r="8" fill="#f1efea"/><path d="M23 19q7-6 14 0" stroke="${k}" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="37" cy="17" r="2.4" fill="#c0122b"/><circle cx="34.5" cy="15.5" r="2" fill="#c0122b"/><path d="M38 20l5-2-2 4z" fill="#1d6b3a"/>
+    <path d="M15 64 Q14 30 30 30 Q46 30 45 64 Z" fill="#ece9e2"/><circle cx="30" cy="44" r="12" fill="${XSKIN}"/>${eyes}
+    <circle cx="25.5" cy="43" r="4.2" fill="none" stroke="#6a5a3a" stroke-width="1.3"/><circle cx="34.5" cy="43" r="4.2" fill="none" stroke="#6a5a3a" stroke-width="1.3"/><path d="M29.7 43h.6" stroke="#6a5a3a" stroke-width="1.3"/>
+    <path d="M18 37 Q24 31 30 34 Q36 31 42 37 Q36 33 30 36 Q24 33 18 37 Z" fill="#fff"/><circle cx="30" cy="48" r="1.8" fill="#e8a088"/><path d="M26 51.5q4 3.5 8 0" stroke="#b03a4a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M10 78 Q12 60 30 59 Q48 60 50 78 Z" fill="${k}"/><path d="M18 62 q4 5 8 1 q4 5 8 0 q4 5 8-1 L40 60 Q30 56 20 60 Z" fill="#fff"/><circle cx="30" cy="70" r="2" fill="#e9c46a"/>`;
+  else if(c.r===11)g=`<path d="M8 42 L15 45 L14 51 Z" fill="${XSKIN}"/><path d="M52 42 L45 45 L46 51 Z" fill="${XSKIN}"/>
+    <circle cx="30" cy="46" r="12" fill="${XSKIN}"/><path d="M19 40 q4-5 8-2 q3-4 7-1 q4-3 7 3" fill="#a0602c"/>${eyes.replace(/cy="43"/g,'cy="45"').replace(/cy="48"/g,'cy="50"')}
+    <path d="M24 53q6 5 12 0" stroke="#9a3030" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="27" cy="49" r=".7" fill="#b0704a"/><circle cx="33" cy="49" r=".7" fill="#b0704a"/>
+    <path d="M14 38 C18 24 30 16 40 10 C46 6 52 6 54 10 C46 12 44 20 46 38 Z" fill="#1d6b3a"/><path d="M14 38 C18 24 30 16 40 10" stroke="#124a27" stroke-width="1.4" fill="none"/>
+    <path d="M12 34 l4 6 4-6 4 6 4-6 4 6 4-6 4 6 4-6 4 6v-4H12z" fill="${k===`#1d6b3a`?'#c0122b':k}"/><circle cx="55" cy="11" r="4" fill="#e9c46a" stroke="#a8841e" stroke-width="1"/><circle cx="55" cy="12.5" r="1" fill="#5a4410"/>
+    <path d="M12 78 Q14 62 30 61 Q46 62 48 78 Z" fill="#1d6b3a"/><path d="M16 64 l5 6 4-6 5 6 5-6 4 6 5-6" stroke="#c0122b" stroke-width="3" fill="none" stroke-linejoin="round"/>`;
+  else g=`<path d="M30 6v8" stroke="#a8841e" stroke-width="1.5"/><circle cx="30" cy="5" r="3" fill="none" stroke="#a8841e" stroke-width="1.5"/><rect x="24" y="13" width="12" height="7" rx="1.5" fill="#e9c46a" stroke="#a8841e"/>
+    <circle cx="30" cy="44" r="24" fill="${k}"/><circle cx="30" cy="44" r="24" fill="url(#xbs)"/><path d="M7 38 Q30 30 53 38M7 50 Q30 58 53 50" stroke="#e9c46a" stroke-width="2.2" fill="none" opacity=".9"/>
+    <text x="30" y="52" text-anchor="middle" font-size="22" fill="#fff" font-family="system-ui,sans-serif">${SYM[c.s]}</text>
+    <defs><radialGradient id="xbs" cx=".32" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient></defs>`;
+  return `<svg class="fig f${c.r}" viewBox="0 0 60 80" aria-hidden="true">${g}</svg>`;
 }
 const backHTML=(cls='')=>`<div class="card back ${cls}"></div>`;
 function jit(id){let h=7;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;return{r:(h%11)-5,x:((h>>>4)%7)-3,y:((h>>>9)%7)-3}}
@@ -91,6 +123,23 @@ const DECOR={
   cup:`<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="#f4f3ee" stroke="#d9d6cc" stroke-width="1.5"/><rect x="66" y="44" width="20" height="12" rx="6" fill="#f4f3ee" stroke="#d9d6cc" stroke-width="1.5"/><circle cx="50" cy="50" r="22" fill="#fbfaf7" stroke="#d6d2c6" stroke-width="2"/><circle cx="50" cy="50" r="17" fill="#4a2c17"/><circle cx="50" cy="50" r="17" fill="none" stroke="#8a5a36" stroke-width="2"/><rect x="18" y="62" width="34" height="5" rx="2.5" fill="#c9cdd3" transform="rotate(-24 35 64)"/></svg>`,
   crumbs:`<svg viewBox="0 0 120 60" aria-hidden="true"><circle cx="20" cy="30" r="2.2" fill="#e9cf9c"/><circle cx="30" cy="22" r="1.4" fill="#e9cf9c"/><circle cx="46" cy="36" r="2.6" fill="#dcb97c"/><circle cx="60" cy="26" r="1.3" fill="#e9cf9c"/><circle cx="74" cy="40" r="1.8" fill="#dcb97c"/><circle cx="88" cy="30" r="5" fill="#c99b5a"/><circle cx="88" cy="30" r="3" fill="#b0824a"/><ellipse cx="104" cy="44" rx="6" ry="4" fill="#3f4a2a"/></svg>`
 };
+
+// Christmas table: bolo rei, a glass of port, hot chocolate, holly with a bauble
+DECOR.bolo=`<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#f7f4ec"/><circle cx="50" cy="50" r="46" fill="none" stroke="#b8963c" stroke-width="2"/><path fill-rule="evenodd" fill="#c98a3a" d="M50 12a38 38 0 1 0 .01 0zM50 36a14 14 0 1 1-.01 0z"/><path fill-rule="evenodd" fill="#e2ad5c" opacity=".7" d="M50 17a33 33 0 1 0 .01 0zM50 33a17 17 0 1 1-.01 0z"/><g stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"><path d="M30 30l2 1M62 22l2-1M74 44l1 2M70 70l-2 1M40 76l-2-1M24 58l1-2M56 80l2 0M80 58l0 2"/></g><rect x="44" y="18" width="9" height="6" rx="2" fill="#c4142b"/><rect x="70" y="34" width="8" height="6" rx="2" fill="#3f8f3a" transform="rotate(40 74 37)"/><rect x="74" y="58" width="9" height="6" rx="2" fill="#f09a2a"/><rect x="56" y="74" width="8" height="6" rx="2" fill="#c4142b" transform="rotate(-20 60 77)"/><rect x="32" y="72" width="9" height="6" rx="2" fill="#3f8f3a"/><rect x="18" y="48" width="8" height="6" rx="2" fill="#f2cf3a" transform="rotate(70 22 51)"/><rect x="24" y="26" width="8" height="6" rx="2" fill="#f09a2a" transform="rotate(-35 28 29)"/><ellipse cx="60" cy="30" rx="3" ry="1.6" fill="#f3e3b8"/><ellipse cx="78" cy="48" rx="3" ry="1.6" fill="#f3e3b8" transform="rotate(60 78 48)"/><ellipse cx="44" cy="80" rx="3" ry="1.6" fill="#f3e3b8"/><ellipse cx="22" cy="40" rx="3" ry="1.6" fill="#f3e3b8" transform="rotate(80 22 40)"/></svg>`;
+DECOR.port=`<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="rgba(255,255,255,.16)" stroke="rgba(255,240,210,.8)" stroke-width="3"/><circle cx="50" cy="50" r="32" fill="#6a0f1c"/><circle cx="50" cy="50" r="32" fill="none" stroke="#a3283a" stroke-width="3"/><path d="M28 40a24 24 0 0 1 16-14" stroke="rgba(255,255,255,.7)" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+DECOR.mug=`<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="70" y="42" width="22" height="16" rx="8" fill="#b3172a"/><circle cx="50" cy="50" r="34" fill="#b3172a"/><circle cx="50" cy="50" r="34" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/><circle cx="50" cy="50" r="26" fill="#5a3320"/><circle cx="50" cy="50" r="26" fill="none" stroke="#7a4a2e" stroke-width="2"/><rect x="38" y="40" width="10" height="10" rx="2.5" fill="#fff6f8" transform="rotate(15 43 45)"/><rect x="52" y="48" width="10" height="10" rx="2.5" fill="#fde4ea" transform="rotate(-20 57 53)"/><rect x="42" y="55" width="9" height="9" rx="2.5" fill="#fff" transform="rotate(35 46 59)"/></svg>`;
+DECOR.holly=`<svg viewBox="0 0 120 80" aria-hidden="true"><ellipse cx="88" cy="46" rx="16" ry="22" fill="#7a4a24" transform="rotate(-30 88 46)"/><g fill="#5c3518"><path d="M78 30l8 4-8 3zM82 42l9 3-8 4zM86 54l9 2-7 5zM92 34l8 4-7 3zM96 46l8 3-7 4z"/></g><path d="M18 40c6-4 6-12 12-12-2 6 6 6 4 12 6-2 8 4 14 2-2 6 4 8 0 12-6-2-8 4-14 0 0 6-8 6-10 0-6 4-12-2-8-8-6-2-4-8 2-6z" fill="#1f6b33"/><path d="M22 46l26-6" stroke="#0f4a20" stroke-width="1.5"/><path d="M46 52c6-6 4-14 12-14-2 6 6 8 2 14 6 0 6 6 12 6-4 4 0 10-6 10-2-6-8-2-12-6-2 6-10 4-10-2-6 0-6-8 2-8z" fill="#2a8040"/><path d="M50 58l20 4" stroke="#145a28" stroke-width="1.5"/><circle cx="44" cy="44" r="5" fill="#c8102e"/><circle cx="52" cy="40" r="5" fill="#d61a38"/><circle cx="50" cy="49" r="5" fill="#b80d28"/><circle cx="43" cy="42" r="1.5" fill="#fff" opacity=".7"/><circle cx="51" cy="38" r="1.5" fill="#fff" opacity=".7"/><circle cx="24" cy="66" r="11" fill="#d4af37"/><circle cx="24" cy="66" r="11" fill="url(#bg)"/><defs><radialGradient id="bg" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#fff6c8" stop-opacity=".9"/><stop offset=".4" stop-color="#e6c35a" stop-opacity="0"/><stop offset="1" stop-color="#7a5a10" stop-opacity=".6"/></radialGradient></defs><rect x="20" y="52" width="8" height="5" rx="1" fill="#b9b9b9"/></svg>`;
+function lightsHTML(){
+  const cols=['#ff3b3b','#ffd23f','#3bd16f','#4fb3ff','#ff8a3d','#ff5fd2'];let d='';
+  for(let i=0;i<14;i++){const x=4+i*92/13,y=8+Math.sin(i*1.3)*3+(i%2?4:0);d+=`<i style="left:${x}%;top:${y}px;--c:${cols[i%6]};animation-delay:${(i*0.37)%2.2}s"></i>`}
+  const swag='M0 4 Q12.5 22 25 6 Q37.5 22 50 6 Q62.5 22 75 6 Q87.5 22 100 4';
+  const tin=(cls,path)=>`<svg class="${cls}" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#a8841e" stroke-width="9" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="${path}" fill="none" stroke="#e9c46a" stroke-width="9" stroke-dasharray="1.2 2.2" vector-effect="non-scaling-stroke"/><path d="${path}" fill="none" stroke="#fff6c8" stroke-width="7" stroke-dasharray=".6 4.4" vector-effect="non-scaling-stroke" class="glint"/><path d="${path}" fill="none" stroke="#c0122b" stroke-width="5" stroke-dasharray=".8 5.2" stroke-dashoffset="2" vector-effect="non-scaling-stroke"/></svg>`;
+  return `<div class="lights" aria-hidden="true">${tin('tinsel',swag)}<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 6 Q12 18 25 9 T50 10 T75 9 T100 6" fill="none" stroke="#1d3a26" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>${d}</div><div class="tinsel-b" aria-hidden="true">${tin('tinsel',swag)}</div>`;
+}
+function decorHTML(){
+  if(skin==='xmas')return `${lightsHTML()}<div class="decor d-plate">${DECOR.bolo}</div><div class="decor d-glass">${DECOR.port}</div><div class="decor d-cup">${DECOR.mug}</div><div class="decor d-crumbs d-holly">${DECOR.holly}</div>`;
+  return `<div class="decor d-plate">${DECOR.plate}</div><div class="decor d-glass">${DECOR.glass}</div><div class="decor d-cup">${DECOR.cup}</div><div class="decor d-crumbs">${DECOR.crumbs}</div>`;
+}
 
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -142,6 +191,138 @@ const RULES=`
 <p>Tap a card in your hand, tap the table cards you want, then press Take or Build. Hint picks a move for you, if hints are on./p>`;
 
 /* ---------- render ---------- */
+/* ---------- family leaderboard ---------- */
+// Every finished game is saved once (by game id) to results/{gid}. Online, every phone tries; the first write wins.
+// Players are matched by name, so the family should keep using the same names. Bots are recorded but never ranked.
+const nameKey=n=>String(n||'').trim().toLowerCase();
+let board=null,boardAt=0,homeTab=null;
+try{board=JSON.parse(localStorage.getItem('cartas-board'))}catch(e){}
+function resultRecord(){
+  const U=units(),bis=isB();
+  return {gid:S.gid,at:Date.now(),game:bis?'bisca':'casino',teams:!!S.teams,n:S.n,to:bis?S.matchTo:S.target,
+    players:[...Array(S.n).keys()].map(i=>({name:seatName(i),human:!!S.humans[i],unit:unitOf(i)})),
+    scores:U.map(u=>bis?S.games[u]:S.scores[u]),winner:S.result.winner,online:!!online,by:prof?prof.name:''};
+}
+function queueLoad(){try{return JSON.parse(localStorage.getItem('cartas-results-q'))||[]}catch(e){return []}}
+function queueSave(q){try{localStorage.setItem('cartas-results-q',JSON.stringify(q.slice(-60)))}catch(e){}}
+function postResult(){
+  if(!S||!S.result||!S.gid)return;
+  if(S.humans.filter(Boolean).length===0)return;
+  const q=queueLoad();if(!q.some(r=>r.gid===S.gid))q.push(resultRecord());queueSave(q);
+  // show it on the board straight away, even before it syncs
+  board=board||[];if(!board.some(r=>r.gid===S.gid))board.push(q[q.length-1]);
+  flushResults();
+}
+function flushResults(){
+  if(!ON.db||!ON.db.postResult)return;
+  const q=queueLoad();if(!q.length)return;
+  Promise.all(q.map(r=>ON.db.postResult(r).then(()=>r.gid,()=>null))).then(done=>{
+    const ok=new Set(done.filter(Boolean));queueSave(queueLoad().filter(r=>!ok.has(r.gid)));tallyAt=0;loadBoard(true);
+  });
+}
+function loadBoard(force){
+  if(!ON.db||!ON.db.listResults||(!force&&Date.now()-boardAt<15000))return;boardAt=Date.now();
+  ON.db.listResults().then(rows=>{
+    const m=new Map(rows.filter(Boolean).map(r=>[r.gid,r]));queueLoad().forEach(r=>{if(!m.has(r.gid))m.set(r.gid,r)});
+    board=[...m.values()].sort((a,b)=>a.at-b.at);try{localStorage.setItem('cartas-board',JSON.stringify(board.slice(-400)))}catch(e){}
+    if(homeTab==='board'&&screen==='setup')render();
+  }).catch(()=>{});
+}
+let boardFilter='all';
+function allResults(){const m=new Map((board||[]).map(r=>[r.gid,r]));queueLoad().forEach(r=>{if(!m.has(r.gid))m.set(r.gid,r)});return [...m.values()].sort((a,b)=>a.at-b.at)}
+function boardStats(){
+  const P=new Map();
+  for(const r of allResults()){
+    if(boardFilter==='people'){
+      const hu=new Set(r.players.filter(p=>p.human).map(p=>p.unit));if(hu.size<2)continue;
+    }else if(boardFilter!=='all'&&r.game!==boardFilter)continue;
+    for(const p of r.players){
+      if(!p.human)continue;const k=nameKey(p.name);if(!k)continue;
+      const o=P.get(k)||{name:p.name,p:0,w:0,best:0,streak:0,bestStreak:0,last:0};
+      o.name=p.name;o.p++;const won=r.winner===p.unit;if(won){o.w++;o.streak++;o.bestStreak=Math.max(o.bestStreak,o.streak)}else o.streak=0;
+      const sc=(r.scores||[])[p.unit];if(r.game==='casino'&&typeof sc==='number')o.best=Math.max(o.best,sc);
+      o.last=Math.max(o.last,r.at);P.set(k,o);
+    }
+  }
+  return [...P.values()].sort((a,b)=>b.w-a.w||(b.w/b.p)-(a.w/a.p)||b.p-a.p);
+}
+const ago=t=>{const d=(Date.now()-t)/864e5;return d<1?'today':d<2?'yesterday':d<7?`${Math.floor(d)} days ago`:new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})};
+function resultLine(r){
+  const U=[...new Set(r.players.map(p=>p.unit))],nm=u=>r.players.filter(p=>p.unit===u).map(p=>p.name+(p.human?'':' (bot)')).join(' & ');
+  const w=r.winner,others=U.filter(u=>u!==w);
+  if(!U.includes(w))return `<div class="rrow"><span>${U.map(u=>esc(nm(u))).join(' and ')} drew</span><small>${r.game==='bisca'?'Bisca':'Casino'} · ${ago(r.at)}</small></div>`;
+  return `<div class="rrow"><span><b>${esc(nm(w))}</b> beat ${others.map(u=>esc(nm(u))).join(', ')}</span><small>${r.game==='bisca'?'Bisca':'Casino'} · ${[w,...others].map(u=>(r.scores||[])[u]).join('–')} · ${ago(r.at)}</small></div>`;
+}
+function boardHTML(){
+  loadBoard();
+  const rows=boardStats(),me=nameKey(prof&&prof.name);
+  const f=(v,t)=>`<button data-act="bfilter" data-v="${v}" aria-pressed="${boardFilter===v}">${t}</button>`;
+  const table=rows.length?`<ol class="board">${rows.map((o,i)=>`<li class="${nameKey(o.name)===me?'me-row':''}"><span class="rank">${i===0&&o.w?'★':i+1}</span>${av(o.name)}<span class="ln"><b>${esc(o.name)}</b><small>${o.p} played · ${Math.round(100*o.w/o.p)}%${o.best?` · best ${o.best}`:''}${o.bestStreak>1?` · streak ${o.bestStreak}`:''}</small></span><span class="wins"><b>${o.w}</b><small>won</small></span></li>`).join('')}</ol>`
+    :`<p class="note">No games here yet. Finish a game and it shows up for the whole family.</p>`;
+  const recent=allResults().filter(r=>boardFilter==='all'||(boardFilter==='people'?new Set(r.players.filter(p=>p.human).map(p=>p.unit)).size>1:r.game===boardFilter)).slice(-8).reverse();
+  return `<section class="tcard"><div class="tchead"><span class="kicker">Family leaderboard</span></div>
+    <div class="seg">${f('all','All')}${f('people','People')}${f('casino','Casino')}${f('bisca','Bisca')}</div>
+    ${table}
+    <p class="note">Everyone's games count, on one phone or online. Use the same name each time so your wins add up.${!ON.db&&!ON.unavailable?' Connecting…':ON.unavailable?' Offline: games sync when you are back online.':''}</p></section>
+    ${recent.length?`<section class="tcard"><div class="tchead"><span class="kicker">Recent games</span></div><div class="rlist">${recent.map(resultLine).join('')}</div></section>`:''}`;
+}
+
+/* ---------- skin tracking: which looks the family actually uses ---------- */
+// Each phone shares its current look and games finished per look under skins/{uid}. The picker shows the family tally.
+let skinTally=null,tallyAt=0;
+function shareSkin(){if(prof&&ON.db&&ON.db.saveSkin)ON.db.saveSkin({name:prof.name,skin,games:(prof.stats.skins||{}),at:Date.now()})}
+function loadTally(){
+  if(!ON.db||!ON.db.skinTally||Date.now()-tallyAt<20000)return;tallyAt=Date.now();
+  ON.db.skinTally().then(rows=>{const t={};rows.forEach(r=>{if(!r)return;const o=t[r.skin]||(t[r.skin]={now:0,games:0});o.now++;
+    Object.entries(r.games||{}).forEach(([k,n])=>{(t[k]||(t[k]={now:0,games:0})).games+=+n||0})});skinTally=t;if(showSkins||sheet==='settings')render()}).catch(()=>{});
+}
+function tallyLine(id){
+  if(!skinTally)return '';const o=skinTally[id];if(!o||(!o.now&&!o.games))return '';
+  const top=Object.entries(skinTally).sort((a,b)=>(b[1].games+b[1].now)-(a[1].games+a[1].now))[0][0]===id;
+  return `<em class="tally">${top?'★ ':''}${o.now?`${o.now} using`:''}${o.now&&o.games?' · ':''}${o.games?`${o.games} game${o.games===1?'':'s'}`:''}</em>`;
+}
+function skinButtons(){
+  loadTally();
+  return `<div class="skins">${SKINS.map(k=>`<button class="skin" data-act="skin" data-v="${k.id}" aria-pressed="${skin===k.id}"><span class="sw" style="background:${k.sw}"><i style="left:16px;background:${k.c[0]};rotate:-8deg"></i><i style="left:30px;background:${k.c[1]};rotate:6deg;box-shadow:inset 0 0 0 2px ${k.c[0]},0 2px 4px rgba(0,0,0,.4)"></i></span><b>${k.name}</b><small>${k.note}</small>${tallyLine(k.id)}</button>`).join('')}</div>`;
+}
+
+/* ---------- first-time tips: one bubble at a time, on your turn, each shown once per phone ---------- */
+const TIPS=[
+  {id:'hand',game:'casino',sel:'.hand .hcard',at:'above',text:'Your turn. Tap a card in your hand, then tap cards on the table to take them or build. The buttons light up when a move works.'},
+  {id:'bhand',game:'bisca',sel:'.hand .hcard',at:'above',text:'Your turn. Tap a card, then tap it again (or press Play) to play it. The card under the deck is trumps.'},
+  {id:'score',sel:'.top .scoretab',at:'below',text:'Hold the score tab to read the full score sheet. A quick tap keeps it open.'},
+  {id:'hint',sel:'.top .hintib',at:'below',text:'Stuck? The lightbulb suggests a move. The number is how many hints you have left this game.'},
+  {id:'look',sel:'.top [data-act="skins"]',at:'below',text:'Change the look of the table here. Try Christmas, or High contrast if the cards are hard to read.'},
+];
+const APPV=(document.querySelector('script[src^="ui.js"]')?.getAttribute('src').split('v=')[1])||'?';
+let tipsSeen=[];try{tipsSeen=JSON.parse(localStorage.getItem('cartas-tips'))||[]}catch(e){}
+function saveTips(){try{localStorage.setItem('cartas-tips',JSON.stringify(tipsSeen))}catch(e){}}
+function placeTip(){
+  const el=document.getElementById('tip');if(!el)return;
+  const off=()=>{el.hidden=true;el.innerHTML=''};
+  if(screen!=='game'||!S||S.phase!=='play'||showRules||showSkins||peek||sheet)return off();
+  const v=viewerSeat();if(v<0||S.turn!==v||document.querySelector('.app .overlay'))return off();
+  const g=isB()?'bisca':'casino';
+  const tip=TIPS.find(t=>!tipsSeen.includes(t.id)&&(!t.game||t.game===g)&&document.querySelector('.app '+t.sel));
+  if(!tip)return off();
+  const a=document.querySelector('.app '+tip.sel).closest(tip.id.endsWith('hand')?'.dock':'*').getBoundingClientRect();
+  const left=TIPS.filter(t=>!tipsSeen.includes(t.id)&&(!t.game||t.game===g)).length;
+  el.hidden=false;el.dataset.at=tip.at;el.dataset.id=tip.id;
+  el.innerHTML=`<div class="tipb" role="dialog" aria-label="Tip"><p>${tip.text}</p><div class="tiprow"><button data-tip="skip">Skip tips</button><button class="tipok" data-tip="ok">${left>1?'Next':'Got it'}</button></div><i class="tiparr"></i></div>`;
+  const b=el.firstElementChild,W=innerWidth,bw=Math.min(300,W-24);b.style.width=bw+'px';
+  const cx=a.left+a.width/2,x=Math.max(12,Math.min(W-bw-12,cx-bw/2));
+  b.style.left=x+'px';b.querySelector('.tiparr').style.left=Math.max(14,Math.min(bw-26,cx-x-8))+'px';
+  if(tip.at==='below')b.style.top=(a.bottom+12)+'px';else b.style.top=Math.max(8,a.top-12-b.offsetHeight)+'px';
+}
+document.getElementById('tip').addEventListener('click',e=>{
+  const t=e.target.closest('[data-tip]');if(!t)return;
+  const g=isB()?'bisca':'casino';
+  if(t.dataset.tip==='skip')TIPS.forEach(x=>{if(!tipsSeen.includes(x.id))tipsSeen.push(x.id)});
+  else tipsSeen.push(document.getElementById('tip').dataset.id);
+  saveTips();placeTip();
+});
+addEventListener('resize',()=>placeTip());
+
 function render(){
   const fxp=fxSnap();
   let h='';
@@ -152,7 +333,7 @@ function render(){
   if(showSkins)h+=skinsHTML();
   if(sheet==='table'&&screen==='setup'&&prof)h+=tableSheetHTML();
   if(sheet==='settings'&&screen==='setup'&&prof)h+=settingsSheetHTML();
-  if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${(S?S.game:cfg.game)==='bisca'?BRULES:RULES}<div class="row"><button class="btn primary" data-act="closeRules">Got it</button></div></div></div>`;
+  if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${(S?S.game:cfg.game)==='bisca'?BRULES:RULES}<div class="row"><button class="btn" data-act="tipsReset">${tipsSeen.length?'Show the tips again':'Tips are on'}</button><button class="btn primary" data-act="closeRules">Got it</button></div><p class="note" style="text-align:center">Cartas version ${APPV}</p></div></div>`;
   recordResult();
   app.className='app'+(prof&&screen==='game'&&S?' game':' homeapp');
   app.innerHTML=h;
@@ -160,6 +341,7 @@ function render(){
   fxRemember();
   if(peek)drawPeek();
   updateTitle();
+  placeTip();
 }
 function softRender(){const a=document.activeElement;if(a&&a.tagName==='INPUT')return;render()}
 function updateTitle(){document.title=(online&&S&&S.phase==='play'&&S.turn===ON.seat)?'Your turn · Cartas':'Cartas'}
@@ -191,7 +373,7 @@ function installPanel(){
 }
 function skinsHTML(){
   return `<div class="overlay" data-act="closeSkins"><div class="sheet" data-stop><h2>Pick a look</h2><p class="note">Only changes this phone. Everyone else keeps their own.</p>
-    <div class="skins">${SKINS.map(k=>`<button class="skin" data-act="skin" data-v="${k.id}" aria-pressed="${skin===k.id}"><span class="sw" style="background:${k.sw}"><i style="left:16px;background:${k.c[0]};rotate:-8deg"></i><i style="left:30px;background:${k.c[1]};rotate:6deg;box-shadow:inset 0 0 0 2px ${k.c[0]},0 2px 4px rgba(0,0,0,.4)"></i></span><b>${k.name}</b><small>${k.note}</small></button>`).join('')}</div>
+    ${skinButtons()}
     <div class="row"><button class="btn primary" data-act="closeSkins">Done</button></div></div></div>`;
 }
 function scoreTabHTML(){
@@ -204,6 +386,7 @@ function drawPeek(){
   if(!peek||screen!=='game'||!S){el.hidden=true;el.innerHTML='';peek=null;return}
   el.hidden=false;
   el.innerHTML=`<div class="overlay peek" data-peekclose>${slipHTML()}</div>`;
+  placeTip();
 }
 function rulesPanel(){
   return `<div class="panel"><h3>House rules</h3>
@@ -267,7 +450,7 @@ function tableSheetHTML(){
 function settingsSheetHTML(){
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
     <div class="profilehead">${av(prof.name,'lg')}<div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won on this phone</p></div></div>
-    <div class="panel"><h3>Look</h3><div class="skins">${SKINS.map(k=>`<button class="skin" data-act="skin" data-v="${k.id}" aria-pressed="${skin===k.id}"><span class="sw" style="background:${k.sw}"><i style="left:16px;background:${k.c[0]};rotate:-8deg"></i><i style="left:30px;background:${k.c[1]};rotate:6deg;box-shadow:inset 0 0 0 2px ${k.c[0]},0 2px 4px rgba(0,0,0,.4)"></i></span><b>${k.name}</b><small>${k.note}</small></button>`).join('')}</div></div>
+    <div class="panel"><h3>Look</h3>${skinButtons()}</div>
     ${statsPanel()}${installPanel()}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
 }
@@ -311,9 +494,9 @@ function setupHTML(){
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
     <div class="decks">${gameCardHTML('casino')}${gameCardHTML('bisca')}</div>
-    <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local}">Online</button></div>
-    ${body}
-    <div class="dealbar"><button class="link" data-act="rules">How to play</button>${cta}</div>
+    <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
+    ${homeTab==='board'?boardHTML():body}
+    <div class="dealbar"><button class="link" data-act="rules">How to play</button>${homeTab==='board'?'':cta}</div>
   </div>`;
 }
 function onlineWaitHTML(){
@@ -470,7 +653,7 @@ function gameHTML(){
   ${stale}
   <div class="tabletop">
     <div class="cloth"></div><div class="lamp"></div>
-    <div class="decor d-plate">${DECOR.plate}</div><div class="decor d-glass">${DECOR.glass}</div><div class="decor d-cup">${DECOR.cup}</div><div class="decor d-crumbs">${DECOR.crumbs}</div>
+    ${decorHTML()}
     ${seatsOrder.map(seatHTML).join('')}
     ${deckHTML()}
     <div class="felt ${S.n===4?'four':''}" aria-label="Table">${cards}</div>
@@ -526,7 +709,7 @@ async function initOnline(){
   try{
     const fb=await window.fbReady;
     if(!fb){ON.unavailable=true;softRender();return}
-    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;
+    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;shareSkin();flushResults();
     if(prof)saveProf();
     softRender();loadMine();
   }catch(e){ON.unavailable=true;softRender()}
@@ -709,7 +892,9 @@ app.addEventListener('click',e=>{
   if(a!=='quit')quitArm=false;
   const v=screen==='game'&&S?viewerSeat():-1;
   switch(a){
-    case 'mode':cfg.mode=t.dataset.v;ON.msg='';saveCfg();break;
+    case 'mode':cfg.mode=t.dataset.v;homeTab=null;ON.msg='';saveCfg();break;
+    case 'board':homeTab='board';loadBoard(true);break;
+    case 'bfilter':boardFilter=t.dataset.v;break;
     case 'teams':cfg.teams=t.dataset.v==='1';saveCfg();break;
     case 'human':cfg.seats[+t.dataset.i].human=t.dataset.v==='1';saveCfg();break;
     case 'onn':cfg.on.n=+t.dataset.v;saveCfg();break;
@@ -735,8 +920,9 @@ app.addEventListener('click',e=>{
     case 'share':{const code=ON.data&&ON.data.code;navigator.share({title:'Cartas',text:`Come play ${ON.data&&ON.data.game==='bisca'?'Bisca':'Casino'} with me. Game code ${code}`,url:inviteURL(code)}).catch(()=>{});return}
     case 'skins':showSkins=true;break;
     case 'closeSkins':if(e.target.closest('[data-stop]')&&!e.target.closest('button'))return;showSkins=false;break;
-    case 'skin':skin=t.dataset.v;try{localStorage.setItem('casino-skin',skin)}catch(err){}applySkin();break;
+    case 'skin':skin=t.dataset.v;try{localStorage.setItem('casino-skin',skin)}catch(err){}applySkin();shareSkin();break;
     case 'closeRules':showRules=false;break;
+    case 'tipsReset':tipsSeen=[];saveTips();showRules=false;break;
     case 'start':localNewGame();online=false;screen='game';resetSel();render();tick();return;
     case 'create':createOnline();return;
     case 'join':joinOnline((document.getElementById('join-code')||{}).value);return;

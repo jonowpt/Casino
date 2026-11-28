@@ -16,6 +16,21 @@
         "$uid": { ".write": "auth != null && auth.uid === $uid", ".validate": "newData.isNumber()" }
       }
     },
+    "skins": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['skin']) && newData.child('skin').isString() && newData.child('skin').val().length < 20"
+      }
+    },
+    "results": {
+      ".read": "auth != null",
+      ".indexOn": ["at"],
+      "$gid": {
+        ".write": "auth != null && !data.exists() && $gid.matches(/^[a-z0-9]{3,16}$/)",
+        ".validate": "newData.hasChildren(['at', 'game', 'd']) && newData.child('at').isNumber() && newData.child('d').isString() && newData.child('d').val().length < 4000"
+      }
+    },
     "users": {
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" }
     }

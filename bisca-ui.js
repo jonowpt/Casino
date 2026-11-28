@@ -144,7 +144,7 @@ function biscaHTML(){
   ${stale}
   <div class="tabletop">
     <div class="cloth"></div><div class="lamp"></div>
-    <div class="decor d-plate">${DECOR.plate}</div><div class="decor d-glass">${DECOR.glass}</div><div class="decor d-cup">${DECOR.cup}</div><div class="decor d-crumbs">${DECOR.crumbs}</div>
+    ${decorHTML()}
     ${[...Array(S.n).keys()].map(seatHTML).join('')}
     ${bDeckHTML()}
     <div class="felt bfelt ${S.n===4?'four':''}" aria-label="Table">${bTrickHTML()}</div>

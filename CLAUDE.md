@@ -11,7 +11,10 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 
 ## Files (static, no build step)
 - `index.html` loads, in order: `config.js`, `logic.js` (Casino engine), `bisca.js` (Bisca engine), `bisca-ui.js`, `fx.js` (card animations), `ui.js` (all UI, state, events, online), then `fb.js` as a module (Firebase).
-- `app.css` holds all styles. Skins via `data-skin` on `<html>`: kitchen (default), light, dark, classic, future, oldtime. Colours are CSS tokens per skin.
+- `app.css` holds all styles. Skins via `data-skin` on `<html>`: kitchen (default), xmas, contrast, light, dark, classic, future, oldtime. Colours are CSS tokens per skin.
+- Christmas skin: court cards and aces are SVG figures (`XFIG` in ui.js: Santa K, Mrs Claus Q, elf J, bauble A), its own decor via `decorHTML()`, fairy lights, tinsel, snow on `.shade`. No copyrighted characters (Jono asked for the Grinch; declined).
+- High contrast skin: four colour deck (suit classes `s-S` etc. on every card), no handwriting font.
+- First-time tips: `TIPS` in ui.js, shown on your turn, stored in localStorage `cartas-tips`; reset from the rules sheet.
 - `sw.js` is a cache-first service worker.
 - `database.rules.json` is a copy of the Firebase rules (Jono pastes changes into the console himself).
 
@@ -27,6 +30,7 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 - Hints: Off / 3 / 5 / Unlimited per player per game (default 3); online, the creator's setting applies. Lives as a lightbulb in the top bar.
 
 ## Online
+Leaderboard: every finished game with a human is queued in localStorage `cartas-results-q` and written once to `results/{gid}` as `{at, game, d: JSON}`. The Leaderboard tab ranks humans by name (bots excluded). Skin use per phone goes to `skins/{uid}` and shows as a tally in the look picker. Both need the rules in `database.rules.json` pasted into the console.
 Firebase project `kitchen-table-cards` (europe-west1), anonymous auth plus Realtime Database. Games at `games/{code}` stored as `{d: JSON string, rev, updatedAt}`; moves go through transactions with a rev check. Presence at `presence/{code}/{uid}`. The sandbox cannot reach Firebase or Google Fonts, so online play can only be verified on real phones.
 Verified by Jono: 2 player online, offline mode. Not yet tested: 4 player online, online Bisca.
 

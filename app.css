@@ -161,6 +161,103 @@ body{margin:0}
   --go:#7a5a1e; --gold:#d6b15e; --sticky:#d6b15e; --sticky-ink:#2a1a0e;
 }
 
+:root[data-skin="xmas"]{
+  --take-a:#2f9a55; --take-b:#16632f; --build-a:#e9c46a; --build-b:#b8892a; --build-ink:#2a1a04; --drop-a:#7a2234; --drop-b:#4e1220;
+  --baize-a:#2a7d46; --baize-b:#123d22; --trim:rgba(233,196,106,.7);
+  --page-solid:#0c2216; --hand-thin:0; --deal-a:#c8202f; --deal-b:#8e1220; --deal-ink:#fff8ec;
+  --page-bg:
+    radial-gradient(circle at 50% 50%, rgba(233,196,106,.10) 0 2px, transparent 3px) 0 0/44px 44px,
+    radial-gradient(circle at 50% 50%, rgba(233,196,106,.06) 0 2px, transparent 3px) 22px 22px/44px 44px,
+    radial-gradient(ellipse at 50% 0%, #1a3d29, #0c2216 70%);
+  --shade-bg:radial-gradient(ellipse 75% 55% at 50% 42%, rgba(255,200,120,.12), rgba(4,10,6,.5) 75%);
+  --table-bg:
+    var(--wood-grain) 0 0/400px 600px,
+    linear-gradient(180deg, #5a2f18, #4a2412 60%, #5a2f18);
+  --table-edge:0 0 0 6px #2a1208, 0 0 0 8px rgba(233,196,106,.45), 0 26px 50px rgba(0,0,0,.65);
+  --lamp:radial-gradient(ellipse 70% 55% at 50% 45%, rgba(255,210,140,.20), rgba(255,170,90,.03) 55%, rgba(0,0,0,.38) 100%);
+  --cloth-bg:
+    repeating-linear-gradient(90deg, transparent 0 26px, rgba(20,80,45,.55) 26px 44px, transparent 44px 62px, rgba(0,0,0,.18) 62px 66px, transparent 66px 88px),
+    repeating-linear-gradient(0deg, transparent 0 26px, rgba(20,80,45,.5) 26px 44px, transparent 44px 62px, rgba(0,0,0,.16) 62px 66px, transparent 66px 88px),
+    repeating-linear-gradient(90deg, transparent 0 34px, rgba(240,200,110,.35) 34px 35.5px, transparent 35.5px 88px),
+    repeating-linear-gradient(0deg, transparent 0 34px, rgba(240,200,110,.3) 34px 35.5px, transparent 35.5px 88px),
+    #8c1420;
+  --decor-filter:brightness(.92);
+  --felt-text:#fbecc8; --felt-shadow:0 1px 3px rgba(0,0,0,.8);
+  --paper:#fbf4e2; --paper-tex:linear-gradient(160deg, rgba(255,255,255,.2), rgba(120,40,20,.06));
+  --rule:rgba(30,100,60,.25); --margin:rgba(200,30,45,.55); --ink:#13301f; --ink-soft:#4a3b2a;
+  --f-hand:'Mountains of Christmas', 'Permanent Marker', cursive; --hand-scale:1.12;
+  --cardpaper:#fffaf0; --cardink:#13221a; --red:#c0122b;
+  --back-a:#a3121f; --back-b:#e9c46a;
+  --text:#fbf0da; --muted:#cdbb98; --panel:#13291c; --panel-hi:#1c3a28; --panel-edge:#2f5a40; --dock:rgba(14,34,22,.9);
+  --go:#2f8a4c; --gold:#e9c46a; --sticky:#e9c46a; --sticky-ink:#2a1a04; --warn:#ffb4a0;
+  --snow-show:block;
+}
+:root[data-skin="xmas"] .felt .empty,:root[data-skin="xmas"] .deck .lbl{text-shadow:var(--felt-shadow)}
+:root[data-skin="xmas"] .scoretab b,:root[data-skin="xmas"] .slip,:root[data-skin="xmas"] .scrap{font-weight:700}
+:root[data-skin="xmas"] .stain{background:radial-gradient(circle, rgba(140,20,30,.06) 0 56%, rgba(140,20,30,.28) 59%, rgba(140,20,30,.12) 62%, transparent 66%)}
+/* snow behind everything, GPU friendly: two tiled layers sliding down */
+.shade::before,.shade::after{content:"";position:absolute;left:0;right:0;display:var(--snow-show,none);pointer-events:none;will-change:transform}
+.shade::before{top:-240px;bottom:0;animation:snowfall 16s linear infinite;opacity:.8;
+  background-image:radial-gradient(1.6px 1.6px at 20px 30px,#fff 50%,transparent 60%),radial-gradient(1.2px 1.2px at 90px 120px,#fff 50%,transparent 60%),radial-gradient(2px 2px at 160px 60px,#fff 50%,transparent 60%),radial-gradient(1.4px 1.4px at 210px 190px,#fff 50%,transparent 60%),radial-gradient(1.8px 1.8px at 60px 200px,#fff 50%,transparent 60%),radial-gradient(1.2px 1.2px at 130px 10px,#fff 50%,transparent 60%);
+  background-size:240px 240px}
+.shade::after{top:-360px;bottom:0;animation:snowfall2 26s linear infinite;opacity:.55;
+  background-image:radial-gradient(3px 3px at 40px 80px,#fff 45%,transparent 60%),radial-gradient(2.4px 2.4px at 250px 20px,#fff 45%,transparent 60%),radial-gradient(3.2px 3.2px at 300px 260px,#fff 45%,transparent 60%),radial-gradient(2.6px 2.6px at 150px 320px,#fff 45%,transparent 60%);
+  background-size:360px 360px}
+@keyframes snowfall{to{transform:translateY(240px)}}
+@keyframes snowfall2{to{transform:translateY(360px)}}
+/* fairy lights strung along the top of the table */
+.lights{position:absolute;left:0;right:0;top:0;height:22px;z-index:4;pointer-events:none}
+.lights svg{position:absolute;inset:0;width:100%;height:100%}
+.lights i{position:absolute;width:7px;height:10px;margin-left:-3.5px;border-radius:50% 50% 45% 45%;background:var(--c);
+  box-shadow:0 0 6px 2px var(--c), 0 0 14px 4px color-mix(in srgb, var(--c) 45%, transparent);animation:twinkle 2.2s ease-in-out infinite alternate}
+.lights i::before{content:"";position:absolute;left:1.5px;top:-3px;width:4px;height:4px;border-radius:1px;background:#1d3a26}
+@keyframes twinkle{0%{opacity:1}70%{opacity:.85}100%{opacity:.35;box-shadow:0 0 2px 1px var(--c)}}
+.d-holly{width:96px;right:-4px;bottom:-6px;opacity:1}
+:root[data-skin="xmas"] .d-plate{width:96px}
+:root[data-skin="xmas"] .d-glass{width:48px}
+:root[data-skin="xmas"] .d-cup{width:78px}
+
+:root[data-skin="contrast"]{
+  color-scheme: dark;
+  --take-a:#1aa64f; --take-b:#0c7a35; --build-a:#ffd400; --build-b:#e0b800; --build-ink:#000; --drop-a:#5a5a5a; --drop-b:#3a3a3a; --act-ink:#fff;
+  --baize-a:#ffd400; --baize-b:#e0b800; --trim:#ffd400;
+  --page-solid:#000; --hand-thin:0; --deal-a:#ffd400; --deal-b:#e6bf00; --deal-ink:#000;
+  --page-bg:#000; --shade-bg:none;
+  --table-bg:#0b3a20; --table-edge:0 0 0 3px #fff; --table-radius:12px;
+  --lamp:none; --cloth-show:none; --decor-show:none;
+  --felt-text:#fff; --felt-shadow:none;
+  --paper:#fff; --paper-tex:none; --rule:rgba(0,0,0,.18); --margin:transparent; --ink:#000; --ink-soft:#222;
+  --f-hand:'Barlow', system-ui, sans-serif; --hand-scale:1.08;
+  --cardpaper:#fff; --cardink:#000; --red:#d0021b; --card-edge:#000;
+  --back-a:#003da5; --back-b:#fff;
+  --text:#fff; --muted:#e6e6e6; --panel:#111; --panel-hi:#1d1d1d; --panel-edge:#bdbdbd; --dock:#111;
+  --go:#ffd400; --go-ink:#000; --gold:#ffd400; --sticky:#ffd400; --sticky-ink:#000; --warn:#ff9f8a;
+  --tw:min(15vw, 7.6vh, 78px);
+}
+:root[data-skin="contrast"] .card{font-weight:800;box-shadow:0 0 0 2px #000, 0 0 0 3.5px #fff}
+:root[data-skin="contrast"] .card .tl,:root[data-skin="contrast"] .card .br{font-size:calc(var(--w) * .36);line-height:.86}
+:root[data-skin="contrast"] .card .mid{font-size:calc(var(--w) * .6)}
+:root[data-skin="contrast"] .card.face .mid span{border-width:2.5px}
+/* four colour deck: every suit its own colour */
+:root[data-skin="contrast"] .card.s-S{color:#000}
+:root[data-skin="contrast"] .card.s-H{color:#d0021b}
+:root[data-skin="contrast"] .card.s-D{color:#0047d6}
+:root[data-skin="contrast"] .card.s-C{color:#067a2c}
+:root[data-skin="contrast"] .back{box-shadow:inset 0 0 0 calc(var(--w) * .06) #fff, 0 0 0 2px #000, 0 0 0 3.5px #fff}
+:root[data-skin="contrast"] .scoretab,:root[data-skin="contrast"] .seat,:root[data-skin="contrast"] .turnnote,:root[data-skin="contrast"] .slip,:root[data-skin="contrast"] .scrap,:root[data-skin="contrast"] .hero{transform:none;font-weight:700}
+:root[data-skin="contrast"] .scoretab b{font-weight:800}
+:root[data-skin="contrast"] .seat .meta,:root[data-skin="contrast"] .scoretab small{color:#000}
+:root[data-skin="contrast"] .say{font-size:14px;color:#fff;font-weight:600}
+:root[data-skin="contrast"] .say.warn{color:var(--warn)}
+:root[data-skin="contrast"] .titem.sel,:root[data-skin="contrast"] .hcard.sel{box-shadow:0 0 0 5px #ffd400, 0 0 0 7px #000}
+:root[data-skin="contrast"] .seat.turn{box-shadow:0 0 0 4px #ffd400}
+:root[data-skin="contrast"] .ib{background:#1d1d1d;box-shadow:inset 0 0 0 2px #fff;backdrop-filter:none;-webkit-backdrop-filter:none}
+:root[data-skin="contrast"] .act{box-shadow:inset 0 0 0 2px rgba(255,255,255,.6);text-shadow:none;font-size:15.5px}
+:root[data-skin="contrast"] .act-build{box-shadow:inset 0 0 0 2px #000}
+:root[data-skin="contrast"] .act:disabled{opacity:.35;filter:none}
+:root[data-skin="contrast"] .stain{display:none}
+:root[data-skin="contrast"] .tag{font-weight:700}
+
 html,body{height:100%}
 body{color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.4;background:var(--page-bg)}
 .shade{position:fixed;inset:0;pointer-events:none;z-index:0;background:var(--shade-bg)}
@@ -568,3 +665,67 @@ input.txt{box-sizing:border-box}
 .hintib:disabled{opacity:.4;cursor:default}
 .hintib em{position:absolute;top:-3px;right:-3px;font-style:normal;display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;
   border-radius:8px;font-size:10px;font-weight:700;background:var(--gold);color:#1a1206;-webkit-text-stroke:0}
+
+/* first-time tips */
+#tip{position:fixed;inset:0;z-index:35;pointer-events:none}
+.tipb{position:fixed;pointer-events:auto;box-sizing:border-box;background:var(--sticky);color:var(--sticky-ink);border-radius:14px;padding:12px 14px 10px;
+  box-shadow:0 12px 30px rgba(0,0,0,.55), 0 0 0 2px rgba(0,0,0,.15);font-size:14.5px;line-height:1.35;animation:tipin .25s ease-out}
+.tipb p{margin:0 0 8px}
+.tiprow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tiprow button{font-size:13px;font-weight:600;opacity:.75;padding:6px 2px}
+.tiprow .tipok{opacity:1;background:var(--sticky-ink);color:var(--sticky);border-radius:999px;padding:7px 16px;font-weight:700}
+.tiparr{position:absolute;width:16px;height:16px;background:var(--sticky);transform:rotate(45deg)}
+#tip[data-at="below"] .tiparr{top:-7px}
+#tip[data-at="above"] .tiparr{bottom:-7px}
+@keyframes tipin{from{opacity:0;translate:0 6px}}
+.skin .tally{font-style:normal;font-size:11.5px;font-weight:700;color:var(--gold)}
+
+/* Christmas cards and tinsel */
+.card .fig{width:64%;height:auto;display:block;filter:drop-shadow(0 1px 0 rgba(0,0,0,.15))}
+.card.xfig .mid{padding-top:2%}
+.hcard .card .fig{width:66%}
+:root[data-skin="xmas"] .card{box-shadow:0 0 0 1px var(--card-edge), inset 0 0 0 calc(var(--w) * .035) #fffaf0, inset 0 0 0 calc(var(--w) * .05) rgba(192,18,43,.35), 0 3px 6px rgba(0,0,0,.45)}
+:root[data-skin="xmas"] .back{position:relative}
+:root[data-skin="xmas"] .back::after{content:"❄";position:absolute;inset:0;display:grid;place-items:center;color:#fff6c8;font-size:calc(var(--w) * .42);text-shadow:0 0 calc(var(--w) * .08) rgba(233,196,106,.9);line-height:1}
+:root[data-skin="xmas"] .mini::after{font-size:10px}
+.lights .tinsel{position:absolute;left:-2%;width:104%;top:-6px;height:26px}
+.tinsel-b{position:absolute;left:0;right:0;bottom:-8px;height:24px;z-index:2;pointer-events:none;transform:scaleY(-1)}
+.tinsel-b .tinsel{width:100%;height:100%}
+.tinsel .glint{animation:glint 3s linear infinite}
+@keyframes glint{to{stroke-dashoffset:-10}}
+
+/* leaderboard */
+.board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.board li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid color-mix(in srgb, var(--text) 8%, transparent)}
+.board li:first-child{border-top:0}
+.board .rank{width:20px;text-align:center;font-weight:700;color:var(--muted);flex:none}
+.board li:first-child .rank{color:var(--gold);font-size:18px}
+.board .ln{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.2}
+.board .ln b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .ln small{font-size:12px;color:var(--muted)}
+.board .wins{display:flex;flex-direction:column;align-items:center;line-height:1;flex:none;min-width:40px}
+.board .wins b{font-family:var(--f-hand);font-weight:400;font-size:calc(26px * var(--hand-scale));color:var(--gold)}
+.board .wins small{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:2px}
+.board li.me-row .ln b{color:var(--gold)}
+.rlist{display:flex;flex-direction:column;gap:8px}
+.rrow{display:flex;flex-direction:column;line-height:1.3;font-size:14px}
+.rrow small{color:var(--muted);font-size:12px}
+.tabs{gap:18px}
+
+/* silly Christmas: the court cards in your hand come alive now and then, and properly when you pick one */
+:root[data-skin="xmas"] .hcard .fig{transform-origin:50% 95%;animation:var(--fa) 7s ease-in-out infinite}
+:root[data-skin="xmas"] .hcard:nth-child(2) .fig{animation-delay:-2.3s}
+:root[data-skin="xmas"] .hcard:nth-child(3) .fig{animation-delay:-4.1s}
+:root[data-skin="xmas"] .hcard:nth-child(4) .fig{animation-delay:-5.6s}
+:root[data-skin="xmas"] .hcard.sel .fig{animation-duration:1.1s}
+.fig.f13{--fa:hoho}.fig.f12{--fa:tilt}.fig.f11{--fa:jingle}.fig.f1{--fa:swing;transform-origin:50% 4%!important}
+@keyframes hoho{0%,84%,100%{transform:none}87%{transform:translateY(-8%) scale(1.04)}90%{transform:none}93%{transform:translateY(-6%) scale(1.03)}96%{transform:none}}
+@keyframes tilt{0%,82%,100%{transform:none}87%{transform:rotate(-8deg)}92%{transform:rotate(6deg)}96%{transform:rotate(-2deg)}}
+@keyframes jingle{0%,80%,100%{transform:none}83%{transform:rotate(9deg) translateY(-4%)}86%{transform:rotate(-9deg)}89%{transform:rotate(7deg) translateY(-3%)}92%{transform:rotate(-5deg)}95%{transform:rotate(2deg)}}
+@keyframes swing{0%,78%,100%{transform:none}82%{transform:rotate(14deg)}87%{transform:rotate(-11deg)}91%{transform:rotate(7deg)}95%{transform:rotate(-3deg)}}
+/* table cards: a little hop when they land */
+:root[data-skin="xmas"] .titem.incoming .fig,:root[data-skin="xmas"] .tslot.incoming .fig{animation:hop .7s ease-out 1}
+@keyframes hop{0%{transform:none}30%{transform:translateY(-10%) scale(1.06)}60%{transform:none}80%{transform:translateY(-4%)}100%{transform:none}}
+:root[data-skin="contrast"] .scoretab small{display:none}
+.scoretab .u i{flex:0 1 auto}
+.scoretab small{flex:none}

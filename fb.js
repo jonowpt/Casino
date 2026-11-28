@@ -74,7 +74,27 @@ async function boot() {
     try { await D.set(D.ref(db, `users/${uid}/profile`), JSON.stringify(p)); } catch (e) {}
   }
 
-  return { uid, doc, track, myGames, channel, saveProfile };
+  // Which look each phone uses, readable by the whole family so the picker can show favourites.
+  async function saveSkin(o) {
+    try { await D.set(D.ref(db, `skins/${uid}`), o); } catch (e) {}
+  }
+  async function skinTally() {
+    const s = await D.get(D.ref(db, 'skins'));
+    return Object.values(s.val() || {});
+  }
+
+  // Family leaderboard: one record per finished game, written once.
+  async function postResult(r) {
+    const ref = D.ref(db, `results/${r.gid}`);
+    try { await D.set(ref, { at: r.at, game: r.game, d: JSON.stringify(r) }); }
+    catch (e) { const s = await D.get(ref); if (!s.exists()) throw e; } // already saved by another phone is fine
+  }
+  async function listResults() {
+    const s = await D.get(D.query(D.ref(db, 'results'), D.orderByChild('at'), D.limitToLast(400)));
+    return Object.values(s.val() || {}).map(v => { try { return JSON.parse(v.d); } catch (e) { return null; } });
+  }
+
+  return { uid, doc, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });
