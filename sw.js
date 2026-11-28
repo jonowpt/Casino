@@ -1,8 +1,8 @@
 // Bump VERSION on every release so phones pick up the new files.
 // cache:'reload' skips the browser HTTP cache, otherwise a new worker can store the old index.html.
-const VERSION = 'cartas-26';
-const SHELL = ['./', 'index.html', 'app.css?v=26', 'config.js?v=26', 'logic.js?v=26', 'bisca.js?v=26', 'bisca-ui.js?v=26', 'arrisca.js?v=26', 'arrisca-ui.js?v=26', 'fx.js?v=26', 'celebrate.js?v=26', 'ui.js?v=26', 'fb.js?v=26',
-  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'cartas-27';
+const SHELL = ['./', 'index.html', 'app.css?v=27', 'config.js?v=27', 'logic.js?v=27', 'bisca.js?v=27', 'bisca-ui.js?v=27', 'arrisca.js?v=27', 'arrisca-ui.js?v=27', 'fx.js?v=27', 'celebrate.js?v=27', 'ui.js?v=27', 'fb.js?v=27',
+  'manifest.webmanifest', 'icons/cartas-192.png', 'icons/cartas-512.png', 'icons/badge-96.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -28,7 +28,7 @@ self.addEventListener('push', e => {
   let m = null;
   try { m = e.data && e.data.json(); } catch (x) {}
   e.waitUntil(self.registration.showNotification(m && m.t || 'Cartas', {
-    body: m && m.b || 'You\'re up! Your move, or someone wants to play.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+    body: m && m.b || 'You\'re up! Your move, or someone wants to play.', icon: 'icons/cartas-192.png', badge: 'icons/badge-96.png',
     tag: m && m.tag || 'cartas-turn', renotify: true, vibrate: [60, 80, 60],
   }));
 });

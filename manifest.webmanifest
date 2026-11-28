@@ -1,16 +1,16 @@
 {
   "name": "Cartas",
   "short_name": "Cartas",
-  "description": "Casino and Bisca, on one phone or online.",
+  "description": "Casino, Bisca and Arrisca, on one phone or online.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#1d222b",
+  "background_color": "#0d2a1d",
   "theme_color": "#1d222b",
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "icons/cartas-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/cartas-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/cartas-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
