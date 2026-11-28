@@ -263,6 +263,11 @@ function alertsPanel(){
   return `<div class="panel"><h3>Turn alerts</h3>${pushCan()?`<div class="seg"><button data-act="alerts" data-v="1" aria-pressed="${pushOn()}">On</button><button data-act="alerts" data-v="0" aria-pressed="${!pushOn()}">Off</button></div>`:''}
     <p class="note">${body}</p>${pushMsg?`<p class="note warn">${esc(pushMsg)}</p>`:''}</div>`;
 }
+// Ask the alerts worker to ping one phone. It builds the words from kind, names and game, and encrypts them for that phone.
+function pokePhone(subJSON,o){
+  const sub=JSON.parse(subJSON);
+  return fetch(PUSHC.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint,keys:sub.keys,...o})});
+}
 let lastPoke={k:'',at:0};
 async function notifyTurn(){
   try{
@@ -272,7 +277,9 @@ async function notifyTurn(){
     const k=ON.data.code+':'+t;if(lastPoke.k===k&&Date.now()-lastPoke.at<120000)return;
     lastPoke={k,at:Date.now()};
     const p=await ON.db.getPush(u);if(!p||!p.sub)return;
-    await fetch(PUSHC.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:JSON.parse(p.sub).endpoint})});
+    const others=ON.data.seats.filter((x,i)=>i!==t&&!x.bot&&x.name).map(x=>x.name);
+    const withs=others.length>1?others.slice(0,-1).join(', ')+' & '+others[others.length-1]:others[0]||'';
+    await pokePhone(p.sub,{kind:'turn',game:GNAME[ON.data.game]||'Casino',with:withs});
   }catch(e){}
 }
 
@@ -318,7 +325,7 @@ async function invite(pid){
     await ON.db.sendInvite(pid,d.code,{from:prof.name,fpid:prof.pid,game:d.game,at:Date.now()});
     let pinged=false;
     if(PUSHC.url){const subs=await ON.db.pushFor(pid).catch(()=>[]);
-      await Promise.all(subs.map(p=>fetch(PUSHC.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:JSON.parse(p.sub).endpoint})}).then(()=>{pinged=true}).catch(()=>{})));}
+      await Promise.all(subs.map(p=>pokePhone(p.sub,{kind:'invite',from:prof.name,game:GNAME[d.game]||'Casino'}).then(()=>{pinged=true}).catch(()=>{})));}
     st[pid]=pinged?'ping':'sent';
   }catch(e){st[pid]='fail'}
   render();
@@ -381,6 +388,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [26,['Alerts now say what\'s going on: whose turn it is, or who invited you.','Settings is tidier. Change the look under Look.']],
   [24,['Invites now pop up straight away, even while Cartas is open.','Invite family sits at the top when you start an Online game.']],
   [23,['Invite family straight from the app: start an Online game and tap Invite next to their name.','If they have alerts on, their phone pings. Otherwise they see the invite next time they open Cartas.','Game codes still work too.']],
   [22,['Win a game and your cards bounce all over the screen. Lose and they fall off the table!','Not your thing? Switch it off in Settings.']],
@@ -807,12 +815,12 @@ function tableSheetHTML(){
 function settingsSheetHTML(){
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
     <div class="profilehead">${av(prof.name,'lg')}<div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won on this phone</p></div></div>
-    <div class="panel"><h3>Look</h3>${skinButtons()}</div>
     ${alertsPanel()}
     <div class="panel"><h3>Buzz on your turn</h3><div class="seg"><button data-act="buzz" data-v="1" aria-pressed="${cfg.buzz!==false}">On</button><button data-act="buzz" data-v="0" aria-pressed="${cfg.buzz===false}">Off</button></div>
       <p class="note">${canBuzz()?'A quick buzz when it becomes your turn, in every game.':'This phone doesn\'t allow it. iPhones never let web apps vibrate; Android phones do.'}</p></div>
     <div class="panel"><h3>Win and lose animations</h3><div class="seg"><button data-act="party" data-v="1" aria-pressed="${cfg.party!==false}">On</button><button data-act="party" data-v="0" aria-pressed="${cfg.party===false}">Off</button></div>
       <p class="note">Cards bounce around when you win and fall off the table when you lose. Tap to skip.</p></div>
+    ${lookPanel()}
     ${isOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
     <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs, house rules, ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
     ${statsPanel()}${installPanel()}

@@ -1,7 +1,7 @@
 // Bump VERSION on every release so phones pick up the new files.
 // cache:'reload' skips the browser HTTP cache, otherwise a new worker can store the old index.html.
-const VERSION = 'cartas-25';
-const SHELL = ['./', 'index.html', 'app.css?v=25', 'config.js?v=25', 'logic.js?v=25', 'bisca.js?v=25', 'bisca-ui.js?v=25', 'arrisca.js?v=25', 'arrisca-ui.js?v=25', 'fx.js?v=25', 'celebrate.js?v=25', 'ui.js?v=25', 'fb.js?v=25',
+const VERSION = 'cartas-26';
+const SHELL = ['./', 'index.html', 'app.css?v=26', 'config.js?v=26', 'logic.js?v=26', 'bisca.js?v=26', 'bisca-ui.js?v=26', 'arrisca.js?v=26', 'arrisca-ui.js?v=26', 'fx.js?v=26', 'celebrate.js?v=26', 'ui.js?v=26', 'fb.js?v=26',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => {
@@ -22,12 +22,14 @@ self.addEventListener('fetch', e => {
   }
 });
 
-// Turn alerts and invites: the push carries no data, so one message covers both. Tapping opens the home screen,
-// which shows the Your turn banner or the invite.
+// Turn alerts and invites. The worker sends the words encrypted for this phone ({t, b, tag});
+// an empty push (from an older app version) gets the general message.
 self.addEventListener('push', e => {
-  e.waitUntil(self.registration.showNotification('Cartas', {
-    body: 'You\'re up! Your move, or someone wants to play.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
-    tag: 'cartas-turn', renotify: true, vibrate: [60, 80, 60],
+  let m = null;
+  try { m = e.data && e.data.json(); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(m && m.t || 'Cartas', {
+    body: m && m.b || 'You\'re up! Your move, or someone wants to play.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+    tag: m && m.tag || 'cartas-turn', renotify: true, vibrate: [60, 80, 60],
   }));
 });
 self.addEventListener('notificationclick', e => {
