@@ -46,7 +46,19 @@ function setName(n){
   if(!prof)prof={name:n,stats:blankStats(),since:Date.now()};else prof.name=n;
   cfg.nick=n;cfg.seats[0].name=n;saveCfg();saveProf();return true;
 }
-const stamp=()=>{S.gid=Math.random().toString(36).slice(2,10)};
+const hintCap=()=>typeof cfg.hints==='number'?cfg.hints:3; // 0 off, -1 unlimited, else per player per game
+const stamp=(cap=hintCap())=>{S.gid=Math.random().toString(36).slice(2,10);S.hintCap=cap;S.hintsUsed=Array(S.n).fill(0)};
+const hintsLeft=v=>{const c=S.hintCap;if(c===undefined||c<0)return Infinity;return Math.max(0,c-((S.hintsUsed||[])[v]||0))};
+function hintBtn(v,myTurn){
+  if(S.hintCap===0)return '';
+  const left=hintsLeft(v);
+  return `<button class="btn ghost" data-act="hint" ${myTurn&&left>0?'':'disabled'}>Hint${left===Infinity?'':` (${left})`}</button>`;
+}
+function hintsPanel(){
+  const h=hintCap(),b=(v,t)=>`<button data-act="hints" data-v="${v}" aria-pressed="${h===v}">${t}</button>`;
+  return `<div class="panel"><h3>Hints</h3><div class="seg">${b(0,'Off')}${b(3,'3 a game')}${b(5,'5 a game')}${b(-1,'Unlimited')}</div>
+    <div class="note">${h===0?'No hints for anyone.':h<0?'Ask for a hint any time.':`Each player gets ${h} hints per game.`}${cfg.mode==='online'?' Applies to everyone in games you start.':''}</div></div>`;
+}
 // Count each finished game once on this phone, from the point of view of the phone's owner.
 function recordResult(){
   if(!prof||!S||S.phase!=='over'||!S.gid||!S.result||prof.stats.done.includes(S.gid))return;
@@ -127,7 +139,7 @@ const RULES=`
 <h3>Online</h3>
 <p>One player starts a game for 2, or for 4 in two teams, and chooses which seats are people and which are bots. Everyone else opens this page, picks Online, and joins with the 4-letter code. Bots play from whichever player's phone is open. Nobody needs an account, just the app or the link.</p>
 <h3>Controls</h3>
-<p>Tap a card in your hand, tap the table cards you want, then press Take or Build. Hint picks a move for you.</p>`;
+<p>Tap a card in your hand, tap the table cards you want, then press Take or Build. Hint picks a move for you, if hints are on./p>`;
 
 /* ---------- render ---------- */
 function render(){
@@ -208,7 +220,7 @@ function setupHTML(){
       </div>`}).join('')}
       <div class="note">More than one person on this phone? Pass it round. Each player's cards stay hidden until they tap to see them.</div>
     </div>
-    ${lookPanel()}${statsPanel()}${installPanel()}
+    ${hintsPanel()}${lookPanel()}${statsPanel()}${installPanel()}
     <div class="actions"><button class="btn ghost big" data-act="rules">How to play</button><button class="btn primary big" data-act="start">Deal the cards</button></div>`;
   }else if(local){
     const lbl=['You','On your left','Across from you','On your right'];
@@ -223,7 +235,7 @@ function setupHTML(){
       </div>`).join('')}
       <div class="note">More than one person on this phone? Pass it round. Each player's cards stay hidden until they tap to see them.</div>
     </div>
-    ${rulesPanel()}${lookPanel()}${statsPanel()}${installPanel()}
+    ${rulesPanel()}${hintsPanel()}${lookPanel()}${statsPanel()}${installPanel()}
     <div class="actions"><button class="btn ghost big" data-act="rules">How to play</button><button class="btn primary big" data-act="start">Deal the cards</button></div>`;
   }else{
     let inner='';
@@ -252,7 +264,7 @@ function setupHTML(){
         ${mine?`<h3>Your games</h3><div class="gamelist">${mine}</div>`:''}`;
     }
     body=`<div class="panel"><h3>Online</h3>${inner}</div>
-      ${bis?bSetupPanel():rulesPanel()}${lookPanel()}${statsPanel()}${installPanel()}
+      ${bis?bSetupPanel():rulesPanel()}${hintsPanel()}${lookPanel()}${statsPanel()}${installPanel()}
       <div class="actions"><button class="btn ghost big" data-act="rules">How to play</button></div>`;
   }
   return `<div class="setup">
@@ -399,10 +411,10 @@ function gameHTML(){
     }
     const dis=myTurn?'':'disabled';
     acts=`<div class="actions">
-      <button class="btn primary" data-act="take" ${canTake?'':'disabled'}>Take</button>
-      ${builds.length?builds.map(o=>`<button class="btn primary" data-act="build" data-v="${o.V}">Build ${o.V}${o.multiple?' ×2':''}</button>`).join(''):`<button class="btn" disabled>Build</button>`}
+      ${(sel.card||sel.items.length)&&myTurn?`<button class="btn ghost" data-act="clear">Clear</button>`:hintBtn(v,myTurn)}
       <button class="btn" data-act="drop" ${canDrop?'':'disabled'}>Drop</button>
-      ${(sel.card||sel.items.length)&&myTurn?`<button class="btn ghost" data-act="clear">Clear</button>`:`<button class="btn ghost" data-act="hint" ${dis}>Hint</button>`}
+      ${builds.length?builds.map(o=>`<button class="btn primary" data-act="build" data-v="${o.V}">Build ${o.V}${o.multiple?' ×2':''}</button>`).join(''):`<button class="btn" disabled>Build</button>`}
+      <button class="btn primary" data-act="take" ${canTake?'':'disabled'}>Take</button>
     </div>`;
     const k=hand.length;
     const handHTML=hand.map((c,i)=>{const off=i-(k-1)/2,isSel=sel.card===c.id;
@@ -489,10 +501,10 @@ function startIfFull(d){
   if(d.state||!d.seats.every(x=>x.bot||x.uid))return;
   if(d.game==='bisca'){
     const b=d.settings.bisca||{};
-    bNew({n:d.n,teams:d.n===4,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot),hs:d.n===2?b.hs:3,swap2:b.swap2,follow:b.follow,matchTo:b.matchTo});stamp();
+    bNew({n:d.n,teams:d.n===4,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot),hs:d.n===2?b.hs:3,swap2:b.swap2,follow:b.follow,matchTo:b.matchTo});stamp(d.settings.hints??-1);
     d.state=clean(S);d.status='playing';S=null;return;
   }
-  newGame({n:d.n,teams:d.n===4,sweeps:d.settings.sweeps,target:d.settings.target,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot)});stamp();
+  newGame({n:d.n,teams:d.n===4,sweeps:d.settings.sweeps,target:d.settings.target,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot)});stamp(d.settings.hints??-1);
   d.state=clean(S);d.status='playing';S=null;
 }
 async function createOnline(){
@@ -504,7 +516,7 @@ async function createOnline(){
     const n=cfg.on.n;
     const seats=n===2?[{uid:ON.uid,name:nick,bot:false},{uid:null,name:'',bot:false}]
       :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false}:{uid:null,name:BOTS[i-1],bot:true});
-    const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts()}};
+    const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),hints:hintCap()}};
     startIfFull(d);
     await ref.set(clean(d));ON.db.track(code);
     attach(ref);
@@ -697,13 +709,16 @@ app.addEventListener('click',e=>{
     case 'take':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'capture',card:p,items:[...sel.items]});return}
     case 'build':{const p=S.hands[v].find(c=>c.id===sel.card);const V=+t.dataset.v;const o=buildOptions(p,sel.items.map(id=>S.table.find(x=>x.id===id)),S.hands[v]).find(x=>x.V===V);humanMove({type:'build',card:p,items:[...sel.items],V,multiple:o.multiple});return}
     case 'drop':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'trail',card:p,items:[]});return}
-    case 'hint':if(isB()){const m=bBest(v);if(m.type==='swap'){sel={card:null,items:[]};hintNote=`Hint: swap your 2 for the ${lbl(S.trump)}.`}else{sel={card:m.card.id,items:[]};hintNote=`Hint: play the ${lbl(m.card)}.`}break}
+    case 'hints':cfg.hints=+t.dataset.v;saveCfg();break;
+    case 'hint':if(!S||S.hintCap===0||hintsLeft(v)<=0)return;
+      if(S.hintCap>0){S.hintsUsed=S.hintsUsed||Array(S.n).fill(0);S.hintsUsed[v]++}
+      if(isB()){const m=bBest(v);if(m.type==='swap'){sel={card:null,items:[]};hintNote=`Hint: swap your 2 for the ${lbl(S.trump)}.`}else{sel={card:m.card.id,items:[]};hintNote=`Hint: play the ${lbl(m.card)}.`}break}
     {const m=bestMove(v,0);sel={card:m.card.id,items:[...m.items]};
       hintNote=m.type==='capture'?`Hint: take with ${lbl(m.card)}.`:m.type==='build'?`Hint: build ${m.V} with ${lbl(m.card)}.`:`Hint: drop ${lbl(m.card)}.`;break}
     case 'clear':resetSel();break;
     case 'next':if(S.phase!=='dealEnd')return;gNext();resetSel();render();if(online)pushState();else tick();return;
     case 'rematch':
-      if(online){if(isB())bNew({n:S.n,teams:S.teams,names:S.names,humans:S.humans,hs:S.hs,swap2:S.swap2,follow:S.follow,matchTo:S.matchTo});else newGame({n:S.n,teams:S.teams,sweeps:S.sweepsOn,target:S.target,names:S.names,humans:S.humans});stamp();resetSel();render();pushState()}
+      if(online){const hc=S.hintCap??-1;if(isB())bNew({n:S.n,teams:S.teams,names:S.names,humans:S.humans,hs:S.hs,swap2:S.swap2,follow:S.follow,matchTo:S.matchTo});else newGame({n:S.n,teams:S.teams,sweeps:S.sweepsOn,target:S.target,names:S.names,humans:S.humans});stamp(hc);resetSel();render();pushState()}
       else{localNewGame();resetSel();render();tick()}
       return;
     case 'setup':screen='setup';S=null;clearTimeout(timer);break;

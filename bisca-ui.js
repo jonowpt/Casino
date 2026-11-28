@@ -24,7 +24,7 @@ const BRULES=`
 </ul>
 <p>With four players, partners sit opposite and share their tricks.</p>
 <h3>Controls</h3>
-<p>Tap a card to pick it, then tap it again or press Play. Hint picks a card for you. Hold the score tab to see points so far.</p>`;
+<p>Tap a card to pick it, then tap it again or press Play. Hint picks a card for you, if hints are on. Hold the score tab to see points so far.</p>`;
 
 function bOpts(){return Object.assign({n:2,hs:3,swap2:true,follow:false,matchTo:4},cfg.bisca||{})}
 
@@ -126,9 +126,9 @@ function biscaHTML(){
     }
     const can2=myTurn&&bCanSwap(v);
     acts=`<div class="actions">
-      <button class="btn primary" data-act="bplay" ${myTurn&&p&&ok.has(p.id)?'':'disabled'}>Play${p?' '+lbl(p):''}</button>
+      ${hintBtn(v,myTurn)}
       ${can2?`<button class="btn" data-act="bswap">Swap 2 for ${lbl(S.trump)}</button>`:''}
-      <button class="btn ghost" data-act="hint" ${myTurn?'':'disabled'}>Hint</button>
+      <button class="btn primary" data-act="bplay" ${myTurn&&p&&ok.has(p.id)?'':'disabled'}>Play${p?' '+lbl(p):''}</button>
     </div>`;
     const k=hand.length;
     const handHTML=hand.map((c,i)=>{const off=i-(k-1)/2,isSel=sel.card===c.id,dim=myTurn&&!ok.has(c.id);
