@@ -15,11 +15,10 @@ async function boot() {
   const app = initializeApp(cfg);
   const auth = A.getAuth(app);
   const db = D.getDatabase(app);
-  const user = await new Promise((res, rej) => {
-    const off = A.onAuthStateChanged(auth, u => { if (u) { off(); res(u); } });
-    if (!auth.currentUser) A.signInAnonymously(auth).catch(rej);
-  });
-  const uid = user.uid;
+  // Wait for a saved sign-in to load first, so the same phone keeps the same player ID across visits.
+  await auth.authStateReady();
+  if (!auth.currentUser) await A.signInAnonymously(auth);
+  const uid = auth.currentUser.uid;
 
   const enc = o => ({ d: JSON.stringify(o), rev: o.rev || 0, updatedAt: Date.now() });
   const dec = v => (v && typeof v.d === 'string' ? JSON.parse(v.d) : null);
@@ -64,7 +63,7 @@ async function boot() {
       onSeats(Object.entries(s.val() || {}).filter(([u]) => u !== uid).map(([, v]) => v));
     });
     return {
-      presence: async p => { seat = p.seat; write(); },
+      presence: async p => { if (p.seat === seat) return; seat = p.seat; write(); },
       emit: async () => {},
       connected: () => true,
       leave: async () => { alive = false; offConn(); offHere(); await D.remove(mine).catch(() => {}); },
