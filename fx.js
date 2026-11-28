@@ -59,7 +59,7 @@ function fxPlay(prev){
       const inHand=!!el.closest('.hand');
       if(inHand&&!sameViewer&&!newDeal)return;
       const by=el.closest('[data-by]');
-      if(newDeal||inHand||el.closest('.alane')){
+      if(newDeal||inHand||el.closest('.alane')||el.closest('.apend')){
         if(!deckR)return;
         from=center(deckR);scale=deckR.width/now.width;delay=stagger*(slow?300:70);stagger++;dur=isA()?520:460;
       }else{
@@ -68,7 +68,9 @@ function fxPlay(prev){
         from=center(r);scale=.55;dur=440;
       }
     }
-    const ln=el.closest('.alane');if(ln)laneAt[ln.dataset.seat]=Math.max(laneAt[ln.dataset.seat]||0,delay+dur*.75);
+    const ln=el.closest('.alane');
+    if(ln&&isA()&&el.classList.contains('aact')&&from&&(!old||!old.el.closest('.alane'))){fxSlam(el,ln,from,nc,scale,delay);laneAt[ln.dataset.seat]=Math.max(laneAt[ln.dataset.seat]||0,delay+820);return}
+    if(ln)laneAt[ln.dataset.seat]=Math.max(laneAt[ln.dataset.seat]||0,delay+dur*.75);
     el.animate([
       {transform:`translate(${from.x-nc.x}px, ${from.y-nc.y}px) scale(${scale})`},
       {transform:'none'}
@@ -98,6 +100,28 @@ function fxPlay(prev){
       for(let k=0;k<add;k++)fxGhost(backHTML(),center(deckR),center(r),{w:deckR.width,delay:(stagger++)*70,dur:440,scaleTo:.35});
     });
   }
+}
+
+// Arrisca action card played on someone: it lifts, swings over their row and slams down. The row shakes, dust puffs, phone thuds.
+function fxSlam(el,lane,from,nc,scale,delay){
+  const dx=from.x-nc.x,dy=from.y-nc.y,tilt=dx>0?-10:10;
+  el.style.position='relative';el.style.zIndex='60';
+  const a=el.animate([
+    {transform:`translate(${dx}px,${dy}px) scale(${scale})`,easing:'cubic-bezier(.25,.8,.35,1)'},
+    {transform:`translate(${dx*.25}px,${dy*.25-46}px) scale(2.1) rotate(${tilt}deg)`,offset:.55,easing:'cubic-bezier(.7,0,1,.6)'},
+    {transform:'scale(.9) rotate(1deg)',offset:.82,easing:'ease-out'},
+    {transform:'scale(1.06)',offset:.91},
+    {transform:'none'}],{duration:900,delay,fill:'backwards'});
+  const done=()=>{el.style.position='';el.style.zIndex=''};a.onfinish=done;a.oncancel=done;
+  setTimeout(()=>{
+    const x=document.querySelector(`#app .alane[data-seat="${lane.dataset.seat}"]`)||lane;
+    x.animate([{transform:'none'},{transform:'translateY(5px) scale(.99)'},{transform:'translateY(-3px)'},{transform:'translateY(1px)'},{transform:'none'}],{duration:320,easing:'ease-out'});
+    const R=el.getBoundingClientRect(),p=document.createElement('div');p.className='fxdust';
+    p.style.cssText=`left:${R.left+R.width/2}px;top:${R.top+R.height*.8}px`;
+    let bits='';for(let k=0;k<10;k++)bits+=`<i style="--a:${k*36+Math.random()*20}deg;--d:${(28+Math.random()*26).toFixed(0)}px"></i>`;
+    p.innerHTML=bits;fxLayer().appendChild(p);setTimeout(()=>p.remove(),700);
+    buzz(70);
+  },delay+740);
 }
 
 // Arrisca moments, made for the kids: a big stamp over the player's row when they bust, get frozen,

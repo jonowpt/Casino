@@ -142,7 +142,7 @@ function arriscaHTML(){
     <div class="cloth"></div><div class="lamp"></div>
     ${decorHTML()}
     <div class="alanes">
-      <div class="apile" title="${S.deck.length} cards left"><div class="stack">${backHTML()}</div><span class="lbl">${S.deck.length} left</span></div>
+      <div class="apile" title="${S.deck.length} cards left"><div class="stack">${backHTML()}</div><span class="lbl">${S.deck.length} left</span>${ch?aPendHTML(ch,v):''}</div>
       ${order.map(i=>aLaneHTML(i,v)).join('')}
     </div>
   </div>
@@ -151,6 +151,11 @@ function arriscaHTML(){
     ${acts}
   </div>
   ${S.phase==='dealEnd'||S.phase==='over'?aScorecardHTML():''}`;
+}
+// The action card that just turned up, face up beside the deck until someone picks who gets it.
+function aPendHTML(ch,v){
+  const who=ch.seat===v?'Who gets it?':esc(tightName(seatName(ch.seat)))+' is choosing';
+  return `<div class="apend">${aCardHTML(ch.card,'pend')}<span class="lbl">${A_ACT[ch.card.a]}!<br><small>${who}</small></span></div>`;
 }
 function aHintText(v){
   if(S.need==='target'){const to=aPick(v);return `Hint: give it to ${to===v?'yourself':seatName(to)}.`}

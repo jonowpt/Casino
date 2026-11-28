@@ -404,6 +404,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [30,['Arrisca: when you turn up Freeze, Flip Three or a Second Chance, you see the card. Pick someone and it slams down on them!']],
   [28,['A home button (the little house) on every screen gets you back to the start.','Changed your mind? Cancel an invite, or cancel a game you started that nobody joined yet.']],
   [26,['Alerts now say what\'s going on: whose turn it is, or who invited you.','Settings is tidier. Change the look under Look.']],
   [24,['Invites now pop up straight away, even while Cartas is open.','Invite family sits at the top when you start an Online game.']],
