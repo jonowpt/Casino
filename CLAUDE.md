@@ -27,7 +27,8 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 1. Bump `?v=N` on every asset in `index.html` and in the `SHELL` list in `sw.js`.
 2. Bump `VERSION = 'cartas-N'` in `sw.js` to the same N.
 3. If you add a file, add it to both.
-4. Commit and `git -c push.negotiate=true push origin HEAD:main`. Phones show "New version ready, tap to refresh".
+4. If players would notice the change, add a `[N,[...]]` entry at the top of `NEWS` in ui.js, in plain words a 7 year old gets. It pops up once on the home screen after the update (`cartas-seen` in localStorage), and the full list is under ? then What's new.
+5. Commit and `git -c push.negotiate=true push origin HEAD:main`. Phones show "New version ready, tap to refresh".
 
 ## Game rules (house)
 - Casino: most cards 3, most spades 1, 10 of diamonds 2, 2 of spades 1, each ace 1 (11 per deal). Clarizas (sweeps) 1 each. Play to 31.

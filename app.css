@@ -943,3 +943,8 @@ input.txt{box-sizing:border-box}
 .fxe{position:fixed;z-index:32;font-size:34px;line-height:1;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}
 .alane.me .arow{padding-right:44px}
 .tabletop:not(.atable) .emo{bottom:50px}
+/* what's new */
+.sheet.news{gap:12px}
+.newsv{display:flex;flex-direction:column;gap:6px}
+.newsn{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.newsv+.newsv{border-top:1px solid color-mix(in srgb, var(--text) 12%, transparent);padding-top:10px}

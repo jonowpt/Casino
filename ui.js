@@ -1,4 +1,5 @@
 const app=document.getElementById('app');
+const APPV=(document.querySelector('script[src^="ui.js"]')?.getAttribute('src').split('v=')[1])||'?';
 let renaming=false,sheet=null,installEvt=null,screen='setup',sel={card:null,items:[]},showRules=false,showSkins=false,peek=null,quitArm=false,timer=null,hintNote='',online=false;
 const SKINS=[
   {id:'kitchen',name:'Kitchen table',note:'Late night, cream cloth, dishes still out',sw:'linear-gradient(135deg,#6d4024 0 22%,#e6dcc2 22% 100%)',c:['#f4f0e6','#9c2027']},
@@ -224,6 +225,30 @@ function turnBuzz(){
   wasMine=mine;
 }
 
+/* ---------- what's new: pops up once on the home screen after an update ---------- */
+const NEWS=[
+  [18,['This card! It shows what changed after each update.','Find every update any time: ? then What\'s new.']],
+  [17,['New game for the kids: Arrisca. Flip cards, push your luck, don\'t bust!','Throw an emoji: tap 😀 on the table. Online, everyone sees it fly.','Casino tells you when it\'s the last hand, so you can plan your last pick up.','Your phone buzzes when it\'s your turn (Android). Switch it off in Settings.','Tell Jono what you think: ? then Send feedback.']],
+  [16,['Tidier tables: names, scores and the Bisca trump are easier to see on every look.']],
+  [13,['Change your name and your leaderboard history stays with you.']],
+  [12,['New phone? Just tap your name from the family list.']],
+  [11,['Christmas look: Santa, Mrs Claus, elves, fairy lights and snow.','High contrast look with big bold four colour cards.','Family leaderboard across all phones.','Handy tips the first time you play.']],
+  [9,['Cards slide around the table, and the bots slow down so you can follow them.','Hints live in the lightbulb at the top.']],
+  [7,['New home screen with the games, players and settings in one place.']],
+  [5,['Play one handed: the main button sits on the right.','Choose how many hints everyone gets.']],
+  [4,['Bisca joins Casino, so the app is now called Cartas.']],
+  [1,['Casino on your phone, against the bots, with the family, or online.']]];
+let newsAll=false;
+let newsSeen=+localStorage.getItem('cartas-seen')||0;
+if(!newsSeen){newsSeen=localStorage.getItem('casino-profile')?16:+APPV||0;try{localStorage.setItem('cartas-seen',newsSeen)}catch(e){}}
+const newsDue=()=>NEWS.some(([v])=>v>newsSeen&&v<=(+APPV||0));
+function newsHTML(){
+  const list=NEWS.filter(([v])=>newsAll||(v>newsSeen&&v<=(+APPV||0)));
+  return `<div class="overlay" data-act="newsDone"><div class="sheet news" data-stop><h2>What's new</h2>
+    ${list.map(([v,items])=>`<div class="newsv"><span class="newsn">Version ${v}</span><ul>${items.map(t=>`<li>${t}</li>`).join('')}</ul></div>`).join('')}
+    <div class="row">${newsAll?'':`<button class="btn" data-act="newsAll">All updates</button>`}<button class="btn primary" data-act="newsDone">Lekker</button></div></div></div>`;
+}
+
 /* ---------- emoji reactions: thrown from your seat, seen on every phone in an online game ---------- */
 const EMO=['👏','😂','😱','😭','🔥','🎉','😎','🙈'];
 let emoOpen=false,emoAt=0;
@@ -422,7 +447,6 @@ const TIPS=[
   {id:'hint',sel:'.top .hintib',at:'below',text:'Stuck? The lightbulb suggests a move. The number is how many hints you have left this game.'},
   {id:'look',sel:'.top [data-act="skins"]',at:'below',text:'Change the look of the table here. Try Christmas, or High contrast if the cards are hard to read.'},
 ];
-const APPV=(document.querySelector('script[src^="ui.js"]')?.getAttribute('src').split('v=')[1])||'?';
 let tipsSeen=[];try{tipsSeen=JSON.parse(localStorage.getItem('cartas-tips'))||[]}catch(e){}
 function saveTips(){try{localStorage.setItem('cartas-tips',JSON.stringify(tipsSeen))}catch(e){}}
 function placeTip(){
@@ -462,7 +486,8 @@ function render(){
   if(sheet==='table'&&screen==='setup'&&prof)h+=tableSheetHTML();
   if(sheet==='settings'&&screen==='setup'&&prof)h+=settingsSheetHTML();
   if(sheet==='feedback'&&prof)h+=feedbackSheetHTML();
-  if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${({bisca:BRULES,arrisca:ARULES})[S?(S.game||'casino'):cfg.game]||RULES}<div class="row"><button class="btn" data-act="tipsReset">${tipsSeen.length?'Show the tips again':'Tips are on'}</button><button class="btn" data-act="feedback">Send feedback</button><button class="btn primary" data-act="closeRules">Got it</button></div><p class="note" style="text-align:center">Cartas version ${APPV}</p></div></div>`;
+  if(prof&&(sheet==='news'||(screen==='setup'&&!sheet&&!showRules&&!showSkins&&newsDue())))h+=newsHTML();
+  if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${({bisca:BRULES,arrisca:ARULES})[S?(S.game||'casino'):cfg.game]||RULES}<div class="row"><button class="btn" data-act="tipsReset">${tipsSeen.length?'Show the tips again':'Tips are on'}</button><button class="btn" data-act="feedback">Send feedback</button><button class="btn" data-act="news">What's new</button><button class="btn primary" data-act="closeRules">Got it</button></div><p class="note" style="text-align:center">Cartas version ${APPV}</p></div></div>`;
   recordResult();
   if(prof&&screen==='game'&&S)h=h.replace('<div class="cloth"></div>','<div class="cloth"></div>'+emoHTML());
   app.className='app'+(prof&&screen==='game'&&S?' game':' homeapp');
@@ -1094,6 +1119,9 @@ app.addEventListener('click',e=>{
     case 'iamnew':{const n=welcomeAsk&&welcomeAsk.name;welcomeAsk=null;if(!setName(n))return;if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break}
     case 'welcome':if(welcomeAsk)return;if(!welcomeName((document.getElementById('welcome-name')||{}).value))return;if(welcomeAsk)break;if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break;
     case 'rename':renaming=!renaming;break;
+    case 'news':sheet='news';newsAll=true;showRules=false;break;
+    case 'newsAll':sheet='news';newsAll=true;break;
+    case 'newsDone':if(e.target.closest('[data-stop]')&&!e.target.closest('button'))return;sheet=null;newsAll=false;newsSeen=Math.max(newsSeen,+APPV||0);try{localStorage.setItem('cartas-seen',newsSeen)}catch(e){}break;
     case 'emotog':emoOpen=!emoOpen;break;
     case 'emo':emoOpen=false;throwEmo(t.dataset.v);break;
     case 'buzz':cfg.buzz=t.dataset.v==='1';saveCfg();if(cfg.buzz)buzz(60);break;
