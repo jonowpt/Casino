@@ -39,15 +39,28 @@ try{prof=JSON.parse(localStorage.getItem('casino-profile'))}catch(e){}
 if(!prof||typeof prof.name!=='string'||!prof.name)prof=null;
 const blankStats=()=>({solo:{p:0,w:0},team:{p:0,w:0},pass:{p:0,w:0},online:{p:0,w:0},streak:0,best:0,done:[]});
 if(prof&&!prof.stats)prof.stats=blankStats();
+// Every person has a permanent player id. Names can change; the leaderboard follows the id.
+const newPid=()=>'p'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+if(prof&&!prof.was)prof.was=[String(prof.name).trim().toLowerCase()];
+if(prof&&!prof.pid){prof.pid=newPid();try{localStorage.setItem('casino-profile',JSON.stringify(prof))}catch(e){}}
 // Ask the browser not to clear our storage (Safari wipes sites you haven't opened for a week unless they're installed).
 function keepStorage(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}}
 function saveProf(){
   try{localStorage.setItem('casino-profile',JSON.stringify(prof))}catch(e){}
-  if(ON.db&&ON.db.saveProfile)ON.db.saveProfile({name:prof.name,stats:prof.stats});
+  if(ON.db&&ON.db.saveProfile)ON.db.saveProfile({name:prof.name,pid:prof.pid,stats:prof.stats});
+  if(ON.db&&ON.db.saveName)ON.db.saveName(prof.pid,prof.name,prof.was||[]);
+  people=null;
 }
-function setName(n){
+// New profile (or a rename, which keeps the same id). Pass pid to take over an existing family profile on this phone.
+function setName(n,pid){
   n=(n||'').trim().slice(0,12);if(!n)return false;
-  if(!prof)prof={name:n,stats:blankStats(),since:Date.now()};else prof.name=n;
+  if(!prof)prof={name:n,pid:pid||newPid(),stats:blankStats(),since:Date.now(),was:[]};
+  else{if(nameKey(prof.name)!==nameKey(n))prof.was=[...new Set([...(prof.was||[]),nameKey(prof.name)])].slice(-10);prof.name=n}
+  // a profile also owns every name it has used, so games saved under an old or typed-in name stay with it
+  prof.was=prof.was||[];
+  const prev=(nameOverrides||{})[prof.pid];if(prev&&prev.was)prof.was=[...new Set([...(prof.was||[]),...prev.was])].slice(-10);
+  if(!prof.was.includes(nameKey(n)))prof.was=[...prof.was,nameKey(n)].slice(-10);
+  if(nameOverrides)nameOverrides[prof.pid]={name:n,at:Date.now(),was:prof.was};
   cfg.nick=n;cfg.seats[0].name=n;saveCfg();saveProf();keepStorage();return true;
 }
 const hintCap=()=>typeof cfg.hints==='number'?cfg.hints:3; // 0 off, -1 unlimited, else per player per game
@@ -199,10 +212,18 @@ const RULES=`
 const nameKey=n=>String(n||'').trim().toLowerCase();
 let board=null,boardAt=0,homeTab=null;
 try{board=JSON.parse(localStorage.getItem('cartas-board'))}catch(e){}
+// Player id for a seat: this phone's owner, an online player's own id, or a family member matched by the name typed in.
+function seatPid(i){
+  if(!S.humans[i])return null;
+  const v=viewerSeat();
+  if(online){if(i===v)return prof.pid;const st=ON.data&&ON.data.seats&&ON.data.seats[i];return (st&&st.pid)||pidByName(seatName(i))}
+  if(i===0)return prof.pid;
+  return pidByName(seatName(i));
+}
 function resultRecord(){
   const U=units(),bis=isB();
   return {gid:S.gid,at:Date.now(),game:bis?'bisca':'casino',teams:!!S.teams,n:S.n,to:bis?S.matchTo:S.target,
-    players:[...Array(S.n).keys()].map(i=>({name:seatName(i),human:!!S.humans[i],unit:unitOf(i)})),
+    players:[...Array(S.n).keys()].map(i=>({name:seatName(i),human:!!S.humans[i],unit:unitOf(i),pid:seatPid(i)})),
     scores:U.map(u=>bis?S.games[u]:S.scores[u]),winner:S.result.winner,online:!!online,by:prof?prof.name:''};
 }
 function queueLoad(){try{return JSON.parse(localStorage.getItem('cartas-results-q'))||[]}catch(e){return []}}
@@ -212,7 +233,7 @@ function postResult(){
   if(S.humans.filter(Boolean).length===0)return;
   const q=queueLoad();if(!q.some(r=>r.gid===S.gid))q.push(resultRecord());queueSave(q);
   // show it on the board straight away, even before it syncs
-  board=board||[];if(!board.some(r=>r.gid===S.gid))board.push(q[q.length-1]);
+  board=board||[];if(!board.some(r=>r.gid===S.gid))board.push(q[q.length-1]);people=null;
   flushResults();
 }
 function flushResults(){
@@ -223,14 +244,42 @@ function flushResults(){
   });
 }
 function loadBoard(force){
-  if(!ON.db||!ON.db.listResults||(!force&&Date.now()-boardAt<15000))return;boardAt=Date.now();
-  ON.db.listResults().then(rows=>{
+  if(!ON.db||!ON.db.listResults||(!force&&Date.now()-boardAt<15000))return;boardAt=Date.now();loadNames();
+  ON.db.listResults().then(rows=>{people=null;
     const m=new Map(rows.filter(Boolean).map(r=>[r.gid,r]));queueLoad().forEach(r=>{if(!m.has(r.gid))m.set(r.gid,r)});
     board=[...m.values()].sort((a,b)=>a.at-b.at);try{localStorage.setItem('cartas-board',JSON.stringify(board.slice(-400)))}catch(e){}
     if((homeTab==='board'&&screen==='setup')||!prof)render();
   }).catch(()=>{});
 }
 let boardFilter='all';
+let nameOverrides=null; // pid -> {name, at} from Firebase names/
+try{nameOverrides=JSON.parse(localStorage.getItem('cartas-names'))||{}}catch(e){nameOverrides={}}
+let people=null; // cache of familyPeople()
+function loadNames(){
+  if(!ON.db||!ON.db.listNames)return;
+  ON.db.listNames().then(m=>{nameOverrides=m||{};try{localStorage.setItem('cartas-names',JSON.stringify(nameOverrides))}catch(e){}people=null;
+    if((homeTab==='board'&&screen==='setup')||!prof)render()}).catch(()=>{});
+}
+// Everyone the family knows: pid, current name, games played. Current name comes from names/ (renames), else their latest game.
+function familyPeople(){
+  if(people)return people;
+  const P=new Map();
+  const add=(pid,name,at,count)=>{const o=P.get(pid)||{pid,name,at:0,c:0};if(at>=o.at){o.name=name;o.at=at}o.c+=count;P.set(pid,o)};
+  allResults().forEach(r=>r.players.forEach(p=>{if(p.human&&p.pid)add(p.pid,p.name,r.at,1)}));
+  Object.entries(nameOverrides||{}).forEach(([pid,v])=>{if(v&&v.name)add(pid,v.name,v.at||0,0)});
+  if(prof)add(prof.pid,prof.name,Infinity,0);
+  people=[...P.values()];return people;
+}
+const pidByName=n=>{
+  const k=nameKey(n);const m=familyPeople().filter(o=>nameKey(o.name)===k).sort((a,b)=>b.c-a.c);if(m.length)return m[0].pid;
+  const w=Object.entries(nameOverrides||{}).filter(([,v])=>v&&(v.was||[]).includes(k)).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+  if(w.length)return w[0][0];
+  return prof&&(prof.was||[]).includes(k)?prof.pid:null;
+};
+const nameOf=pid=>{const o=familyPeople().find(x=>x.pid===pid);return o?o.name:null};
+// Which leaderboard person a recorded player is: their id, else (old records, or a typed name on a shared phone) whoever has that name now.
+const personKey=p=>p.pid||pidByName(p.name)||('n:'+nameKey(p.name));
+const shownName=p=>(p.pid&&nameOf(p.pid))||p.name;
 function allResults(){const m=new Map((board||[]).map(r=>[r.gid,r]));queueLoad().forEach(r=>{if(!m.has(r.gid))m.set(r.gid,r)});return [...m.values()].sort((a,b)=>a.at-b.at)}
 function boardStats(){
   const P=new Map();
@@ -239,9 +288,9 @@ function boardStats(){
       const hu=new Set(r.players.filter(p=>p.human).map(p=>p.unit));if(hu.size<2)continue;
     }else if(boardFilter!=='all'&&r.game!==boardFilter)continue;
     for(const p of r.players){
-      if(!p.human)continue;const k=nameKey(p.name);if(!k)continue;
-      const o=P.get(k)||{name:p.name,p:0,w:0,best:0,streak:0,bestStreak:0,last:0};
-      o.name=p.name;o.p++;const won=r.winner===p.unit;if(won){o.w++;o.streak++;o.bestStreak=Math.max(o.bestStreak,o.streak)}else o.streak=0;
+      if(!p.human||!nameKey(p.name))continue;const k=personKey(p);
+      const o=P.get(k)||{key:k,name:p.name,p:0,w:0,best:0,streak:0,bestStreak:0,last:0};
+      o.name=k.startsWith('n:')?p.name:(nameOf(k)||p.name);o.p++;const won=r.winner===p.unit;if(won){o.w++;o.streak++;o.bestStreak=Math.max(o.bestStreak,o.streak)}else o.streak=0;
       const sc=(r.scores||[])[p.unit];if(r.game==='casino'&&typeof sc==='number')o.best=Math.max(o.best,sc);
       o.last=Math.max(o.last,r.at);P.set(k,o);
     }
@@ -250,22 +299,22 @@ function boardStats(){
 }
 const ago=t=>{const d=(Date.now()-t)/864e5;return d<1?'today':d<2?'yesterday':d<7?`${Math.floor(d)} days ago`:new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})};
 function resultLine(r){
-  const U=[...new Set(r.players.map(p=>p.unit))],nm=u=>r.players.filter(p=>p.unit===u).map(p=>p.name+(p.human?'':' (bot)')).join(' & ');
+  const U=[...new Set(r.players.map(p=>p.unit))],nm=u=>r.players.filter(p=>p.unit===u).map(p=>(p.human?shownName(p):p.name+' (bot)')).join(' & ');
   const w=r.winner,others=U.filter(u=>u!==w);
   if(!U.includes(w))return `<div class="rrow"><span>${U.map(u=>esc(nm(u))).join(' and ')} drew</span><small>${r.game==='bisca'?'Bisca':'Casino'} · ${ago(r.at)}</small></div>`;
   return `<div class="rrow"><span><b>${esc(nm(w))}</b> beat ${others.map(u=>esc(nm(u))).join(', ')}</span><small>${r.game==='bisca'?'Bisca':'Casino'} · ${[w,...others].map(u=>(r.scores||[])[u]).join('–')} · ${ago(r.at)}</small></div>`;
 }
 function boardHTML(){
   loadBoard();
-  const rows=boardStats(),me=nameKey(prof&&prof.name);
+  const rows=boardStats(),me=prof&&prof.pid;
   const f=(v,t)=>`<button data-act="bfilter" data-v="${v}" aria-pressed="${boardFilter===v}">${t}</button>`;
-  const table=rows.length?`<ol class="board">${rows.map((o,i)=>`<li class="${nameKey(o.name)===me?'me-row':''}"><span class="rank">${i===0&&o.w?'★':i+1}</span>${av(o.name)}<span class="ln"><b>${esc(o.name)}</b><small>${o.p} played · ${Math.round(100*o.w/o.p)}%${o.best?` · best ${o.best}`:''}${o.bestStreak>1?` · streak ${o.bestStreak}`:''}</small></span><span class="wins"><b>${o.w}</b><small>won</small></span></li>`).join('')}</ol>`
+  const table=rows.length?`<ol class="board">${rows.map((o,i)=>`<li class="${o.key===me?'me-row':''}"><span class="rank">${i===0&&o.w?'★':i+1}</span>${av(o.name)}<span class="ln"><b>${esc(o.name)}</b><small>${o.p} played · ${Math.round(100*o.w/o.p)}%${o.best?` · best ${o.best}`:''}${o.bestStreak>1?` · streak ${o.bestStreak}`:''}</small></span><span class="wins"><b>${o.w}</b><small>won</small></span></li>`).join('')}</ol>`
     :`<p class="note">No games here yet. Finish a game and it shows up for the whole family.</p>`;
   const recent=allResults().filter(r=>boardFilter==='all'||(boardFilter==='people'?new Set(r.players.filter(p=>p.human).map(p=>p.unit)).size>1:r.game===boardFilter)).slice(-8).reverse();
   return `<section class="tcard"><div class="tchead"><span class="kicker">Family leaderboard</span></div>
     <div class="seg">${f('all','All')}${f('people','People')}${f('casino','Casino')}${f('bisca','Bisca')}</div>
     ${table}
-    <p class="note">Everyone's games count, on one phone or online. Use the same name each time so your wins add up.${!ON.db&&!ON.unavailable?' Connecting…':ON.unavailable?' Offline: games sync when you are back online.':''}</p></section>
+    <p class="note">Everyone's games count, on one phone or online. Change your name any time; your wins stay with you.${!ON.db&&!ON.unavailable?' Connecting…':ON.unavailable?' Offline: games sync when you are back online.':''}</p></section>
     ${recent.length?`<section class="tcard"><div class="tchead"><span class="kicker">Recent games</span></div><div class="rlist">${recent.map(resultLine).join('')}</div></section>`:''}`;
 }
 
@@ -351,16 +400,27 @@ function updateTitle(){document.title=(online&&S&&S.phase==='play'&&S.turn===ON.
 // Names already on the family leaderboard, most played first, so a new phone is one tap and names stay consistent.
 function familyNames(){
   if(!prof)loadBoard();
-  const c=new Map();allResults().forEach(r=>r.players.forEach(p=>{if(!p.human)return;const k=nameKey(p.name);if(!k)return;const o=c.get(k)||{n:p.name,c:0};o.c++;o.n=p.name;c.set(k,o)}));
-  return [...c.values()].sort((a,b)=>b.c-a.c).slice(0,8).map(o=>o.n);
+  const out=familyPeople().filter(o=>o.c>0||o.at>0).map(o=>({...o}));
+  // people who only ever played on someone else's phone have no id yet: offer their name too
+  const c=new Map();allResults().forEach(r=>r.players.forEach(p=>{if(!p.human||p.pid||pidByName(p.name))return;const k=nameKey(p.name);if(!k)return;const o=c.get(k)||{pid:'n:'+p.name,name:p.name,c:0};o.c++;c.set(k,o)}));
+  return [...out,...c.values()].sort((a,b)=>b.c-a.c).slice(0,10);
 }
+let welcomeAsk=null;
+// Typed name on a new phone: if it matches someone in the family, ask before splitting their history.
+function welcomeName(v){
+  const n=(v||'').trim().slice(0,12);if(!n)return false;
+  const pid=pidByName(n);if(pid){welcomeAsk={name:nameOf(pid)||n,pid};return true}
+  return setName(n);
+} // {name, pid} when a typed name matches someone already in the family
 function welcomeHTML(){
   return `<div class="home welcome">
     <div class="wfan">${cardHTML({r:10,s:'D'})}${cardHTML({r:1,s:'H'})}${cardHTML({r:7,s:'S'})}</div>
     <h1 class="brand big">Cartas</h1>
     <p class="wsub">Casino and Bisca, the way we play them at the kitchen table.</p>
-    <section class="tcard">${familyNames().length?`<span class="kicker">Who's playing?</span><div class="namechips">${familyNames().map(n=>`<button class="chip" data-act="iam" data-v="${esc(n)}">${av(n)}<span>${esc(n)}</span></button>`).join('')}</div><span class="kicker">Or someone new</span>`:'<span class="kicker">What do we call you?</span>'}
-    <input class="txt" id="welcome-name" maxlength="12" placeholder="Your name" autocomplete="nickname" aria-label="Your name">
+    <section class="tcard">${welcomeAsk?`<span class="kicker">There's already a ${esc(welcomeAsk.name)}</span><p>Is that you? Then your wins and history come with you.</p>
+      <div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="iam" data-v="${esc(welcomeAsk.pid)}">Yes, that's me</button><button class="btn" data-act="iamnew">No, I'm someone new</button></div>`
+    :`${familyNames().length?`<span class="kicker">Who's playing?</span><div class="namechips">${familyNames().map(o=>`<button class="chip" data-act="iam" data-v="${esc(o.pid)}">${av(o.name)}<span>${esc(o.name)}</span></button>`).join('')}</div><span class="kicker">Or someone new</span>`:'<span class="kicker">What do we call you?</span>'}
+    <input class="txt" id="welcome-name" maxlength="12" placeholder="Your name" autocomplete="nickname" aria-label="Your name">`}
     <p class="note">No account needed. You only do this once on each phone.</p></section>
     <div class="dealbar"><span></span><button class="deal" data-act="welcome">Let's play</button></div></div>`;
 }
@@ -371,7 +431,7 @@ function statsPanel(){
     +row('Bisca against bots',bs.solo)+row('Bisca with a bot partner',bs.team)+row('Bisca pass and play',bs.pass)+row('Bisca online',bs.online);
   return `<div class="panel"><h3>${esc(prof.name)}'s record</h3>${rows?`<div class="seatlist">${rows}</div>`:'<p class="note">No finished games yet.</p>'}
     ${st.best?`<p class="note">Best winning streak against bots: ${st.best}${st.streak?` · current ${st.streak}`:''}</p>`:''}
-    <div class="seatrow"><span class="pos"><b>Name</b>Shown to other players online</span><button class="btn" data-act="rename">Change</button></div>
+    <div class="seatrow"><span class="pos"><b>Name</b>Change it any time. Your wins stay with you.</span><button class="btn" data-act="rename">Change</button></div>
     ${renaming?`<div class="joinrow"><input class="txt" id="rename" value="${esc(prof.name)}" maxlength="12"><button class="btn primary" data-act="saveName">Save</button></div>`:''}</div>`;
 }
 function installPanel(){
@@ -447,9 +507,10 @@ function tableSheetHTML(){
     const idx=bis&&bo.n===2?[0,2]:[0,1,2,3];
     const L=bis&&bo.n===2?['You','Your opponent']:['You','On your left',(bis||cfg.teams)?'Across (partner)':'Across','On your right'];
     seats=`<div class="panel"><h3>Names</h3>${idx.map((i,k)=>`<div class="seatrow"><label class="pos" for="seat-name-${i}"><b>${L[k]}</b>
-        <input class="txt" id="seat-name-${i}" data-name="${i}" value="${esc(cfg.seats[i].name)}" maxlength="12"></label>
+        <input class="txt" id="seat-name-${i}" data-name="${i}" value="${esc(cfg.seats[i].name)}" maxlength="12" list="famnames"></label>
         ${i===0?'':`<div class="seg"><button data-act="human" data-i="${i}" data-v="1" aria-pressed="${cfg.seats[i].human}">Person</button><button data-act="human" data-i="${i}" data-v="0" aria-pressed="${!cfg.seats[i].human}">Bot</button></div>`}</div>`).join('')}
-      <p class="note">More than one person on this phone? Pass it round; each player's cards stay hidden until they tap to see them.</p></div>`;
+      <datalist id="famnames">${familyPeople().map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist>
+      <p class="note">Pick family names from the list so their wins land on the leaderboard. More than one person on this phone? Pass it round; each player's cards stay hidden until they tap to see them.</p></div>`;
   }
   const teams=!bis&&local?`<div class="panel"><h3>Teams</h3><div class="seg"><button data-act="teams" data-v="1" aria-pressed="${cfg.teams}">Two teams</button><button data-act="teams" data-v="0" aria-pressed="${!cfg.teams}">Every player for themselves</button></div></div>`:'';
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>${bis?'Bisca':'Casino'} table</h2>
@@ -747,8 +808,8 @@ async function createOnline(){
     let code,ref;
     for(let t=0;t<6;t++){code=mkCode();ref=ON.db.doc('games/'+code);const s=await ref.get();if(!s.exists)break}
     const n=cfg.on.n;
-    const seats=n===2?[{uid:ON.uid,name:nick,bot:false},{uid:null,name:'',bot:false}]
-      :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false}:{uid:null,name:BOTS[i-1],bot:true});
+    const seats=n===2?[{uid:ON.uid,name:nick,pid:prof.pid,bot:false},{uid:null,name:'',bot:false}]
+      :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,pid:prof.pid,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false}:{uid:null,name:BOTS[i-1],bot:true});
     const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),hints:hintCap()}};
     startIfFull(d);
     await ref.set(clean(d));ON.db.track(code);
@@ -773,7 +834,7 @@ async function joinOnline(raw,seatChoice){
       fail='';const d=normalize(cur);
       if(d.members.includes(ON.uid))return d;
       if(d.seats[seat].uid||d.seats[seat].bot){fail='taken';return undefined}
-      d.seats[seat]={uid:ON.uid,name:nick,bot:false};d.members=[...d.members,ON.uid];
+      d.seats[seat]={uid:ON.uid,name:nick,pid:prof.pid,bot:false};d.members=[...d.members,ON.uid];
       startIfFull(d);d.rev=(d.rev||0)+1;d.updatedAt=Date.now();return d;
     });
     if(!res.committed){ON.msg=fail==='taken'?'Someone just took that seat. Try again.':'Couldn\'t join. Try again.';ON.pick=null;render();return}
@@ -885,7 +946,7 @@ app.addEventListener('input',e=>{
 app.addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
   if(e.target.id==='join-code')joinOnline(e.target.value);
-  if(e.target.id==='welcome-name'&&setName(e.target.value))render();
+  if(e.target.id==='welcome-name'){welcomeName(e.target.value);render()}
   if(e.target.id==='rename'&&setName(e.target.value)){renaming=false;render()}
 });
 const inviteURL=code=>location.origin+location.pathname+'?join='+encodeURIComponent(code||'');
@@ -922,8 +983,9 @@ app.addEventListener('click',e=>{
     case 'bmatch':cfg.bisca=Object.assign(bOpts(),{matchTo:+t.dataset.v});saveCfg();break;
     case 'bplay':{const c=S.hands[v].find(x=>x.id===sel.card);if(c)humanMove({type:'play',card:c});return}
     case 'bswap':humanMove({type:'swap'});return;
-    case 'iam':if(!setName(t.dataset.v))return;keepStorage();if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break;
-    case 'welcome':if(!setName((document.getElementById('welcome-name')||{}).value))return;if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break;
+    case 'iam':{const v=t.dataset.v;if(v.startsWith('n:')){if(!setName(v.slice(2)))return}else{const o=familyPeople().find(x=>x.pid===v);if(!o||!setName(o.name,o.pid))return}welcomeAsk=null;}if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break;
+    case 'iamnew':{const n=welcomeAsk&&welcomeAsk.name;welcomeAsk=null;if(!setName(n))return;if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break}
+    case 'welcome':if(welcomeAsk)return;if(!welcomeName((document.getElementById('welcome-name')||{}).value))return;if(welcomeAsk)break;if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break;
     case 'rename':renaming=!renaming;break;
     case 'saveName':if(setName((document.getElementById('rename')||{}).value))renaming=false;break;
     case 'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}return;

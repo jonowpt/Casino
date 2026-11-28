@@ -31,6 +31,13 @@
         ".validate": "newData.hasChildren(['at', 'game', 'd']) && newData.child('at').isNumber() && newData.child('d').isString() && newData.child('d').val().length < 4000"
       }
     },
+    "names": {
+      ".read": "auth != null",
+      "$pid": {
+        ".write": "auth != null && $pid.matches(/^p[a-z0-9]{6,20}$/)",
+        ".validate": "newData.hasChildren(['name', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 12 && newData.child('at').isNumber()"
+      }
+    },
     "users": {
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" }
     }

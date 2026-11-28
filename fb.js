@@ -94,7 +94,16 @@ async function boot() {
     return Object.values(s.val() || {}).map(v => { try { return JSON.parse(v.d); } catch (e) { return null; } });
   }
 
-  return { uid, doc, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults };
+  // Current name for each player id, so renames show everywhere.
+  async function saveName(pid, name, was) {
+    try { await D.set(D.ref(db, `names/${pid}`), { name, at: Date.now(), was: was || [] }); } catch (e) {}
+  }
+  async function listNames() {
+    const s = await D.get(D.ref(db, 'names'));
+    return s.val() || {};
+  }
+
+  return { uid, doc, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });
