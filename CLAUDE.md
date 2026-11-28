@@ -10,7 +10,7 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 - He tests on his phone. Keep replies short: what changed, what to check.
 
 ## Files (static, no build step)
-- `index.html` loads, in order: `config.js`, `logic.js` (Casino engine), `bisca.js` (Bisca engine), `bisca-ui.js`, `arrisca.js` (Arrisca engine), `arrisca-ui.js`, `fx.js` (card animations), `ui.js` (all UI, state, events, online), then `fb.js` as a module (Firebase).
+- `index.html` loads, in order: `config.js`, `logic.js` (Casino engine), `bisca.js` (Bisca engine), `bisca-ui.js`, `arrisca.js` (Arrisca engine), `arrisca-ui.js`, `fx.js` (card animations), `celebrate.js` (end of game effects), `ui.js` (all UI, state, events, online), then `fb.js` as a module (Firebase).
 - `app.css` holds all styles. Skins via `data-skin` on `<html>`: kitchen (default), xmas, contrast, light, dark, classic, future, oldtime. Colours are CSS tokens per skin.
 - Christmas skin: court cards and aces are SVG figures (`XFIG` in ui.js: Santa K, Mrs Claus Q, elf J, bauble A), its own decor via `decorHTML()`, fairy lights, tinsel, snow on `.shade`. No copyrighted characters (Jono asked for the Grinch; declined).
 - High contrast skin: four colour deck (suit classes `s-S` etc. on every card), no handwriting font.
@@ -23,6 +23,7 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 - Bot levels: `cfg.bots` 0 easy / 1 normal / 2 hard, stamped on the game as `S.lvl` (online: creator's setting). `casinoBot` (logic.js, hard adds `cExposure`: what the next player could take), `bBot` (bisca.js, hard solves the endgame exactly once the stock is gone), `aBot` (arrisca.js, hard = normal, the game is luck). Hints use the hard brain. Sim: `/tmp/t/lvl.js`; hard beats normal about 2 in 3, easy wins about 1 in 10.
 - Family stats: owner-only sheet from Settings (`statsSheetHTML`), reads results, starts and sessions.
 - Turn alerts: `window.PUSH` in config.js (`url` of the Cloudflare Worker in `push/worker.js`, VAPID public `key`; empty url hides the feature). Phones save their push subscription to `push/{uid}`; after a move, if the next player is a person who is away, the mover's phone POSTs their endpoint to the worker, which sends an empty push; `sw.js` shows a fixed "Your turn in Cartas"; tapping it opens the app with `?turn` (or posts `turn` to an open window) and `autoResume` jumps into the game if only one is waiting. Home shows a "Your turn" banner (`turnBannerHTML`) for any online game waiting on you, in every tab. The VAPID private key lives only as the Worker secret `VAPID_PRIVATE`, never in the repo.
+- End of game: `endFx()` in ui.js runs after render when a game ends while you watch (not on resume). Win: `fxWin` (Solitaire bouncing cards on a canvas, from the winner's pile). Lose: `fxLose('collapse')` (cards hop and tumble off, table sags). `shatter` and `lights` also exist in celebrate.js, unused. `body.fxend` hides the result card until done. Tap skips. Off switch: `cfg.party` in Settings. Reduced motion skips it.
 - `sw.js` is a cache-first service worker.
 - `database.rules.json` is a copy of the Firebase rules (Jono pastes changes into the console himself).
 

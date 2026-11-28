@@ -33,6 +33,7 @@ function migrate(c){
   if(!c.bisca)c.bisca={n:2,hs:3,swap2:true,follow:false,matchTo:4};
   if(!c.arrisca)c.arrisca={n:4,target:200};
   if(typeof c.buzz!=='boolean')c.buzz=true;
+  if(typeof c.party!=='boolean')c.party=true;
   c.v=4;c.seats[0].human=true;
   return c;
 }
@@ -332,6 +333,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [22,['Win a game and your cards bounce all over the screen. Lose and they fall off the table!','Not your thing? Switch it off in Settings.']],
   [21,['Your online games now show at the top of the home screen when it\'s your turn. Tap Play to jump back in.','Tapping a Your turn alert takes you straight to the game.']],
   [20,['Online games can ping your phone when it\'s your move, even with the app closed. A game can last all day!','Switch it on in Settings, under Turn alerts. On iPhone, add Cartas to your home screen first.']],
   [19,['Choose how good the bots are: Easy, Normal or Hard. Find it in Table & rules.','Hard bots count cards. Good luck!','Hints got smarter too.']],
@@ -583,6 +585,20 @@ document.getElementById('tip').addEventListener('click',e=>{
 });
 addEventListener('resize',()=>placeTip());
 
+// End of game: bouncing cards if you won, cards fall off the table if you lost. Only when the game ends while you watch,
+// not when you open a game that was already over. The result card waits until it's done.
+let endSeen=null;
+function endFx(){
+  const key=screen==='game'&&S?S.gid+'|'+S.phase+'|'+S.dealNo:null,prev=endSeen;endSeen=key;
+  if(!key||S.phase!=='over'||!prev||prev===key||!prev.startsWith(S.gid+'|')||cfg.party===false||fxReduce())return;
+  const W=S.result?S.result.winner:-1;if(W==null||W<0)return;
+  const v=viewerSeat(),H=humanSeats();if(v<0&&!H.length)return;
+  const won=v>=0?unitOf(v)===W:H.some(s=>unitOf(s)===W);
+  const pile=S.piles&&S.piles[W];
+  document.body.classList.add('fxend');
+  const clear=()=>document.body.classList.remove('fxend');setTimeout(clear,15000);
+  setTimeout(()=>{try{(won?fxWin(pile):fxLose('collapse')).then(clear,clear)}catch(e){clear()}},650);
+}
 function render(){
   const fxp=fxSnap();
   let h='';
@@ -603,6 +619,7 @@ function render(){
   app.innerHTML=h;
   try{fxPlay(fxp)}catch(e){}
   fxRemember();
+  try{endFx()}catch(e){document.body.classList.remove('fxend')}
   if(peek)drawPeek();
   updateTitle();
   placeTip();
@@ -744,6 +761,8 @@ function settingsSheetHTML(){
     ${alertsPanel()}
     <div class="panel"><h3>Buzz on your turn</h3><div class="seg"><button data-act="buzz" data-v="1" aria-pressed="${cfg.buzz!==false}">On</button><button data-act="buzz" data-v="0" aria-pressed="${cfg.buzz===false}">Off</button></div>
       <p class="note">${canBuzz()?'A quick buzz when it becomes your turn, in every game.':'This phone doesn\'t allow it. iPhones never let web apps vibrate; Android phones do.'}</p></div>
+    <div class="panel"><h3>Win and lose animations</h3><div class="seg"><button data-act="party" data-v="1" aria-pressed="${cfg.party!==false}">On</button><button data-act="party" data-v="0" aria-pressed="${cfg.party===false}">Off</button></div>
+      <p class="note">Cards bounce around when you win and fall off the table when you lose. Tap to skip.</p></div>
     ${isOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
     <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs, house rules, ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
     ${statsPanel()}${installPanel()}
@@ -1240,6 +1259,7 @@ app.addEventListener('click',e=>{
     case 'emotog':emoOpen=!emoOpen;break;
     case 'emo':emoOpen=false;throwEmo(t.dataset.v);break;
     case 'buzz':cfg.buzz=t.dataset.v==='1';saveCfg();if(cfg.buzz)buzz(60);break;
+    case 'party':cfg.party=t.dataset.v==='1';saveCfg();break;
     case 'feedback':sheet='feedback';showRules=false;fbSent=false;fbList=null;break;
     case 'fbsend':{const el=document.getElementById('fbtext');if(!sendFeedback(el&&el.value))return;fbNote='';fbSent=true;break}
     case 'fbagain':fbSent=false;break;
