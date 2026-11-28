@@ -45,7 +45,8 @@ function bLocalNew(){
 }
 
 function bScoreTabHTML(){
-  return `<button class="scoretab" data-peek aria-label="Score sheet. Hold to read it, or tap to pin it open">${units().map(u=>`<span class="u">${esc(unitLabel(u))} <b>${S.games[u]}</b></span>`).join('')}<small>games<br>hold</small></button>`;
+  const U=units();
+  return `<button class="scoretab ${U.length>2?'many':''}" data-peek aria-label="Score sheet. Hold to read it, or tap to pin it open">${U.map(u=>`<span class="u"><i>${esc(unitLabel(u))}</i> <b>${S.games[u]}</b></span>`).join('')}<small>games<br>hold</small></button>`;
 }
 function bSlipHTML(){
   const U=units(),v=viewerSeat(),myU=v>=0?unitOf(v):-1;

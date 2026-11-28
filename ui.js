@@ -197,7 +197,7 @@ function skinsHTML(){
 function scoreTabHTML(){
   if(isB())return bScoreTabHTML();
   const U=units(),v=viewerSeat(),myU=v>=0?unitOf(v):-1;
-  return `<button class="scoretab" data-peek aria-label="Score sheet. Hold to read it, or tap to pin it open">${U.map(u=>`<span class="u">${esc(unitLabel(u))} <b>${S.scores[u]}</b></span>`).join('')}<small>to ${S.target}<br>hold</small></button>`;
+  return `<button class="scoretab ${U.length>2?'many':''}" data-peek aria-label="Score sheet. Hold to read it, or tap to pin it open">${U.map(u=>`<span class="u"><i>${esc(unitLabel(u))}</i> <b>${S.scores[u]}</b></span>`).join('')}<small>to ${S.target}<br>hold</small></button>`;
 }
 function drawPeek(){
   const el=document.getElementById('peek');

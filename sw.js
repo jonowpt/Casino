@@ -1,6 +1,6 @@
 // Bump VERSION on every release so phones pick up the new files.
-const VERSION = 'cartas-9';
-const SHELL = ['./', 'index.html', 'app.css?v=9', 'config.js?v=9', 'logic.js?v=9', 'bisca.js?v=9', 'bisca-ui.js?v=9', 'fx.js?v=9', 'ui.js?v=9', 'fb.js?v=9',
+const VERSION = 'cartas-10';
+const SHELL = ['./', 'index.html', 'app.css?v=10', 'config.js?v=10', 'logic.js?v=10', 'bisca.js?v=10', 'bisca-ui.js?v=10', 'fx.js?v=10', 'ui.js?v=10', 'fb.js?v=10',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL))); });
 self.addEventListener('activate', e => {

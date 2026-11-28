@@ -189,7 +189,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-width:0}
 .scoretab b{font-weight:400;font-size:1.3em}
 .scoretab small{font-family:var(--f-body);font-size:10px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
-.scoretab .u{white-space:nowrap}
+.scoretab .u{white-space:nowrap;display:flex;align-items:baseline;gap:4px;min-width:0}
+.scoretab .u i{font-style:normal;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.scoretab .u b{flex:none}
+/* 3 or 4 players without teams: 2x2 grid so the tab never runs under the icons */
+.scoretab.many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;row-gap:0;padding:3px 8px;font-size:calc(14px * var(--hand-scale))}
+.scoretab.many b{font-size:1.15em}
+.scoretab.many small{display:none}
+.top .scoretab{overflow:hidden;flex:0 1 auto}
 
 /* Score sheet (held open) */
 .slip{background:var(--paper);color:var(--ink);font-family:var(--f-hand);font-size:calc(18px * var(--hand-scale));line-height:1.1;border-radius:2px;
