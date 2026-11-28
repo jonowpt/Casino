@@ -77,7 +77,7 @@ function bScorecardHTML(){
     </tbody></table>
     <div class="note">${R.hand<0?'60 all, nobody scores.':over?'Good game.':`61 wins a game, 91 wins two. First to ${S.matchTo}.`}</div>
   </div>
-  <div class="row">${over?`<button class="btn ghost" data-act="${online?'leave':'setup'}">${online?'Back':'Change setup'}</button><button class="btn primary big" data-act="rematch">Play again</button>`:`<button class="btn primary big" data-act="next" ${ON.busy?'disabled':''}>Deal again</button>`}</div>
+  <div class="row">${over?`<button class="btn ghost homebtn" data-act="${online?'leave':'setup'}">${ICON.home}Home</button><button class="btn primary big" data-act="rematch">Play again</button>`:`<button class="btn primary big" data-act="next" ${ON.busy?'disabled':''}>Deal again</button>`}</div>
   </div></div>`;
 }
 function bDeckHTML(){

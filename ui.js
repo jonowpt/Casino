@@ -970,7 +970,7 @@ function scorecardHTML(){
     </tbody></table>
     <div class="note">${over?'Good game.':`First to ${S.target}. ${myU>=0?'':''}`}</div>
   </div>
-  <div class="row">${over?`<button class="btn ghost" data-act="${online?'leave':'setup'}">${online?'Back':'Change setup'}</button><button class="btn primary big" data-act="rematch">Play again</button>`:`<button class="btn primary big" data-act="next" ${ON.busy?'disabled':''}>Deal again</button>`}</div>
+  <div class="row">${over?`<button class="btn ghost homebtn" data-act="${online?'leave':'setup'}">${ICON.home}Home</button><button class="btn primary big" data-act="rematch">Play again</button>`:`<button class="btn primary big" data-act="next" ${ON.busy?'disabled':''}>Deal again</button>`}</div>
   </div></div>`;
 }
 
