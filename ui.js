@@ -309,7 +309,7 @@ function invitePanelHTML(d){
   if(!P.length)return '';
   const st=ON.invited[d.code]||{};
   return `<h3>Invite family</h3><p class="note">Tap Invite. If they have Turn alerts on, their phone pings.</p><div class="seatlist invlist">${P.map(p=>{const s=st[p.pid];
-    return `<div><span>${av(p.name)} ${esc(p.name)}</span>${s?`<small>${s==='ping'?'Invited, their phone pinged':s==='sent'?'Invited. They\'ll see it in Cartas':s==='busy'?'Sending…':'Couldn\'t send'}</small>`:`<button class="chip" data-act="invite" data-pid="${esc(p.pid)}">Invite</button>`}</div>`}).join('')}</div>`;
+    return `<div><span>${av(p.name)} ${esc(p.name)}</span>${s?`<small>${s==='ping'?'Invited, their phone pinged':s==='sent'?'Invited. Alerts are off on their phone, so they\'ll see it when they open Cartas':s==='busy'?'Sending…':'Couldn\'t send'}</small>`:`<button class="chip" data-act="invite" data-pid="${esc(p.pid)}">Invite</button>`}</div>`}).join('')}</div>`;
 }
 async function invite(pid){
   const d=ON.data;if(!d||!ON.db.sendInvite)return;
@@ -1083,7 +1083,7 @@ async function initOnline(){
   try{
     const fb=await window.fbReady;
     if(!fb){ON.unavailable=true;softRender();return}
-    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;watchInvites();shareSkin();flushResults();flushFeedback();sessionPing();
+    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;watchInvites();if(prof&&fb.tagPush)fb.tagPush(prof.pid);shareSkin();flushResults();flushFeedback();sessionPing();
     if(cfg.alerts)pushSubscribe(false).catch(()=>{});
     if(prof)saveProf();
     softRender();loadMine();
