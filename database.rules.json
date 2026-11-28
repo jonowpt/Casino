@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "games": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && $code.matches(/^[A-Z]{4}$/)",
+        "d": { ".validate": "newData.isString() && newData.val().length < 30000" },
+        "rev": { ".validate": "newData.isNumber()" },
+        "updatedAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "presence": {
+      "$code": {
+        ".read": "auth != null",
+        "$uid": { ".write": "auth != null && auth.uid === $uid", ".validate": "newData.isNumber()" }
+      }
+    },
+    "users": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" }
+    }
+  }
+}

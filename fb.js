@@ -1,0 +1,81 @@
+// Firebase glue: no-account sign-in, game storage, presence and profiles.
+// Exposes a small API through window.fbReady (resolves to the API, or null when offline / not configured).
+// Game documents are stored as a JSON string so arrays and empty lists survive Realtime Database.
+const V = '10.12.2';
+const base = `https://www.gstatic.com/firebasejs/${V}/`;
+
+async function boot() {
+  const cfg = window.FIREBASE_CONFIG;
+  if (!cfg || !cfg.apiKey) return null;
+  const [{ initializeApp }, A, D] = await Promise.all([
+    import(base + 'firebase-app.js'),
+    import(base + 'firebase-auth.js'),
+    import(base + 'firebase-database.js'),
+  ]);
+  const app = initializeApp(cfg);
+  const auth = A.getAuth(app);
+  const db = D.getDatabase(app);
+  const user = await new Promise((res, rej) => {
+    const off = A.onAuthStateChanged(auth, u => { if (u) { off(); res(u); } });
+    if (!auth.currentUser) A.signInAnonymously(auth).catch(rej);
+  });
+  const uid = user.uid;
+
+  const enc = o => ({ d: JSON.stringify(o), rev: o.rev || 0, updatedAt: Date.now() });
+  const dec = v => (v && typeof v.d === 'string' ? JSON.parse(v.d) : null);
+  const snapOf = s => ({ exists: s.exists(), data: () => dec(s.val()), metadata: { fromCache: false } });
+
+  function doc(path) {
+    const r = D.ref(db, path);
+    return {
+      id: path.split('/').pop(),
+      get: async () => snapOf(await D.get(r)),
+      set: async o => { await D.set(r, enc(o)); },
+      onSnapshot: (cb, err) => D.onValue(r, s => cb(snapOf(s)), err),
+      // fn(current) returns the new object, or undefined to give up. Retries automatically on conflict.
+      transact: async fn => {
+        const res = await D.runTransaction(r, cur => {
+          if (cur === null) return null; // not loaded yet (or missing): the SDK re-runs with the server value
+          const o = fn(dec(cur));
+          return o === undefined ? undefined : enc(o);
+        }, { applyLocally: false });
+        return { committed: res.committed, exists: res.snapshot.exists(), data: dec(res.snapshot.val()) };
+      },
+    };
+  }
+
+  async function track(code) {
+    try { await D.set(D.ref(db, `users/${uid}/games/${code}`), Date.now()); } catch (e) {}
+  }
+  async function myGames() {
+    const s = await D.get(D.ref(db, `users/${uid}/games`));
+    const codes = Object.entries(s.val() || {}).sort((a, b) => b[1] - a[1]).slice(0, 8).map(e => e[0]);
+    const docs = await Promise.all(codes.map(c => D.get(D.ref(db, 'games/' + c)).then(dec).catch(() => null)));
+    return docs.filter(Boolean);
+  }
+
+  // Presence: which seats have the game open right now. Cleared by the server when a phone drops off.
+  function channel(code, onSeats) {
+    const mine = D.ref(db, `presence/${code}/${uid}`);
+    let seat = -1, alive = true;
+    const write = () => { if (alive && seat >= 0) { D.onDisconnect(mine).remove(); D.set(mine, seat).catch(() => {}); } };
+    const offConn = D.onValue(D.ref(db, '.info/connected'), s => { if (s.val() === true) write(); });
+    const offHere = D.onValue(D.ref(db, `presence/${code}`), s => {
+      onSeats(Object.entries(s.val() || {}).filter(([u]) => u !== uid).map(([, v]) => v));
+    });
+    return {
+      presence: async p => { seat = p.seat; write(); },
+      emit: async () => {},
+      connected: () => true,
+      leave: async () => { alive = false; offConn(); offHere(); await D.remove(mine).catch(() => {}); },
+    };
+  }
+
+  async function saveProfile(p) {
+    try { await D.set(D.ref(db, `users/${uid}/profile`), JSON.stringify(p)); } catch (e) {}
+  }
+
+  return { uid, doc, track, myGames, channel, saveProfile };
+}
+
+boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });
