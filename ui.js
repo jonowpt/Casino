@@ -39,6 +39,8 @@ try{prof=JSON.parse(localStorage.getItem('casino-profile'))}catch(e){}
 if(!prof||typeof prof.name!=='string'||!prof.name)prof=null;
 const blankStats=()=>({solo:{p:0,w:0},team:{p:0,w:0},pass:{p:0,w:0},online:{p:0,w:0},streak:0,best:0,done:[]});
 if(prof&&!prof.stats)prof.stats=blankStats();
+// Ask the browser not to clear our storage (Safari wipes sites you haven't opened for a week unless they're installed).
+function keepStorage(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}}
 function saveProf(){
   try{localStorage.setItem('casino-profile',JSON.stringify(prof))}catch(e){}
   if(ON.db&&ON.db.saveProfile)ON.db.saveProfile({name:prof.name,stats:prof.stats});
@@ -46,7 +48,7 @@ function saveProf(){
 function setName(n){
   n=(n||'').trim().slice(0,12);if(!n)return false;
   if(!prof)prof={name:n,stats:blankStats(),since:Date.now()};else prof.name=n;
-  cfg.nick=n;cfg.seats[0].name=n;saveCfg();saveProf();return true;
+  cfg.nick=n;cfg.seats[0].name=n;saveCfg();saveProf();keepStorage();return true;
 }
 const hintCap=()=>typeof cfg.hints==='number'?cfg.hints:3; // 0 off, -1 unlimited, else per player per game
 const stamp=(cap=hintCap())=>{S.gid=Math.random().toString(36).slice(2,10);S.hintCap=cap;S.hintsUsed=Array(S.n).fill(0)};
@@ -225,7 +227,7 @@ function loadBoard(force){
   ON.db.listResults().then(rows=>{
     const m=new Map(rows.filter(Boolean).map(r=>[r.gid,r]));queueLoad().forEach(r=>{if(!m.has(r.gid))m.set(r.gid,r)});
     board=[...m.values()].sort((a,b)=>a.at-b.at);try{localStorage.setItem('cartas-board',JSON.stringify(board.slice(-400)))}catch(e){}
-    if(homeTab==='board'&&screen==='setup')render();
+    if((homeTab==='board'&&screen==='setup')||!prof)render();
   }).catch(()=>{});
 }
 let boardFilter='all';
@@ -346,13 +348,20 @@ function render(){
 function softRender(){const a=document.activeElement;if(a&&a.tagName==='INPUT')return;render()}
 function updateTitle(){document.title=(online&&S&&S.phase==='play'&&S.turn===ON.seat)?'Your turn · Cartas':'Cartas'}
 
+// Names already on the family leaderboard, most played first, so a new phone is one tap and names stay consistent.
+function familyNames(){
+  if(!prof)loadBoard();
+  const c=new Map();allResults().forEach(r=>r.players.forEach(p=>{if(!p.human)return;const k=nameKey(p.name);if(!k)return;const o=c.get(k)||{n:p.name,c:0};o.c++;o.n=p.name;c.set(k,o)}));
+  return [...c.values()].sort((a,b)=>b.c-a.c).slice(0,8).map(o=>o.n);
+}
 function welcomeHTML(){
   return `<div class="home welcome">
     <div class="wfan">${cardHTML({r:10,s:'D'})}${cardHTML({r:1,s:'H'})}${cardHTML({r:7,s:'S'})}</div>
     <h1 class="brand big">Cartas</h1>
     <p class="wsub">Casino and Bisca, the way we play them at the kitchen table.</p>
-    <section class="tcard"><label class="field"><span class="kicker">What do we call you?</span><input class="txt" id="welcome-name" maxlength="12" placeholder="Your name" autocomplete="nickname"></label>
-    <p class="note">No account needed. Your name and scores stay on this phone.</p></section>
+    <section class="tcard">${familyNames().length?`<span class="kicker">Who's playing?</span><div class="namechips">${familyNames().map(n=>`<button class="chip" data-act="iam" data-v="${esc(n)}">${av(n)}<span>${esc(n)}</span></button>`).join('')}</div><span class="kicker">Or someone new</span>`:'<span class="kicker">What do we call you?</span>'}
+    <input class="txt" id="welcome-name" maxlength="12" placeholder="Your name" autocomplete="nickname" aria-label="Your name">
+    <p class="note">No account needed. You only do this once on each phone.</p></section>
     <div class="dealbar"><span></span><button class="deal" data-act="welcome">Let's play</button></div></div>`;
 }
 function statsPanel(){
@@ -913,6 +922,7 @@ app.addEventListener('click',e=>{
     case 'bmatch':cfg.bisca=Object.assign(bOpts(),{matchTo:+t.dataset.v});saveCfg();break;
     case 'bplay':{const c=S.hands[v].find(x=>x.id===sel.card);if(c)humanMove({type:'play',card:c});return}
     case 'bswap':humanMove({type:'swap'});return;
+    case 'iam':if(!setName(t.dataset.v))return;keepStorage();if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break;
     case 'welcome':if(!setName((document.getElementById('welcome-name')||{}).value))return;if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break;
     case 'rename':renaming=!renaming;break;
     case 'saveName':if(setName((document.getElementById('rename')||{}).value))renaming=false;break;
