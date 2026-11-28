@@ -552,3 +552,12 @@ input.txt{box-sizing:border-box}
 .act-hint:disabled{filter:none;opacity:.45}
 .actions .act-build:not(:disabled)+.act-build{flex-grow:1}
 .act:disabled{filter:saturate(.2);opacity:.5}
+/* animation layer */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:30}
+.fxg{position:fixed;will-change:transform,opacity}
+.titem.incoming,.tslot.incoming{animation:none}
+/* hint lives in the top bar as a lightbulb */
+.hintib{position:relative;color:var(--gold)}
+.hintib:disabled{opacity:.4;cursor:default}
+.hintib em{position:absolute;top:-3px;right:-3px;font-style:normal;display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;
+  border-radius:8px;font-size:10px;font-weight:700;background:var(--gold);color:#1a1206;-webkit-text-stroke:0}

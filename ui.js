@@ -52,7 +52,7 @@ const hintsLeft=v=>{const c=S.hintCap;if(c===undefined||c<0)return Infinity;retu
 function hintBtn(v,myTurn){
   if(S.hintCap===0)return '';
   const left=hintsLeft(v);
-  return `<button class="act act-hint" data-act="hint" ${myTurn&&left>0?'':'disabled'}>${ICON.bulb}<span>Hint</span>${left===Infinity?'':`<em>${left}</em>`}</button>`;
+  return `<button class="ib hintib" data-act="hint" aria-label="Hint${left===Infinity?'':`, ${left} left`}" ${myTurn&&left>0?'':'disabled'}>${ICON.bulb}${left===Infinity?'':`<em>${left}</em>`}</button>`;
 }
 function hintsPanel(){
   const h=hintCap(),b=(v,t)=>`<button data-act="hints" data-v="${v}" aria-pressed="${h===v}">${t}</button>`;
@@ -80,7 +80,7 @@ const clean=o=>JSON.parse(JSON.stringify(o));
 /* ---------- drawing helpers ---------- */
 function cardHTML(c){
   const f=isFace(c);
-  return `<div class="card ${isRed(c)?'red':''} ${f?'face':''}" aria-label="${rn(c.r)} of ${({S:'spades',H:'hearts',D:'diamonds',C:'clubs'})[c.s]}"><span class="tl">${rn(c.r)}<br>${SYM[c.s]}</span><span class="mid">${f?`<span>${rn(c.r)}</span>`:SYM[c.s]}</span><span class="br">${rn(c.r)}<br>${SYM[c.s]}</span></div>`;
+  return `<div class="card ${isRed(c)?'red':''} ${f?'face':''}" data-cid="${c.id}" aria-label="${rn(c.r)} of ${({S:'spades',H:'hearts',D:'diamonds',C:'clubs'})[c.s]}"><span class="tl">${rn(c.r)}<br>${SYM[c.s]}</span><span class="mid">${f?`<span>${rn(c.r)}</span>`:SYM[c.s]}</span><span class="br">${rn(c.r)}<br>${SYM[c.s]}</span></div>`;
 }
 const backHTML=(cls='')=>`<div class="card back ${cls}"></div>`;
 function jit(id){let h=7;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;return{r:(h%11)-5,x:((h>>>4)%7)-3,y:((h>>>9)%7)-3}}
@@ -143,6 +143,7 @@ const RULES=`
 
 /* ---------- render ---------- */
 function render(){
+  const fxp=fxSnap();
   let h='';
   if(!prof)h=welcomeHTML();
   else if(screen==='setup')h=setupHTML();
@@ -155,6 +156,8 @@ function render(){
   recordResult();
   app.className='app'+(prof&&screen==='game'&&S?' game':' homeapp');
   app.innerHTML=h;
+  try{fxPlay(fxp)}catch(e){}
+  fxRemember();
   if(peek)drawPeek();
   updateTitle();
 }
@@ -217,8 +220,8 @@ const ICON={
   quit:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>`,
   back:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>`,
   bulb:`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z"/></svg>`};
-function menuHTML(){
-  return `<div class="menu"><button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button>${online?`<button class="ib" data-act="quit" aria-label="Back to menu">${ICON.back}</button>`:quitArm?`<button class="ib arm" data-act="quit">Quit?</button>`:`<button class="ib" data-act="quit" aria-label="Quit game">${ICON.quit}</button>`}</div>`;
+function menuHTML(hint=''){
+  return `<div class="menu">${hint}<button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button>${online?`<button class="ib" data-act="quit" aria-label="Back to menu">${ICON.back}</button>`:quitArm?`<button class="ib arm" data-act="quit">Quit?</button>`:`<button class="ib" data-act="quit" aria-label="Quit game">${ICON.quit}</button>`}</div>`;
 }
 const avColor=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return ['#b8432f','#2f6f8f','#6a8f2f','#8f5a2f','#7a3f8f','#2f8f6f','#8f2f52'][h%7]};
 const av=(n,cls='')=>`<span class="av ${cls}" style="background:${avColor(n||'?')}">${esc((n||'?').trim().charAt(0).toUpperCase())}</span>`;
@@ -332,7 +335,7 @@ function seatHTML(i){
   const turn=S.phase==='play'&&S.turn===i;
   const meta=me?'you':(!S.humans[i]?'bot':'');
   const presence=online&&S.humans[i]&&!me?`<span class="dot ${ON.here.has(i)?'on':''}" title="${ON.here.has(i)?'Here':'Away'}"></span>`:'';
-  return `<div class="seat p-${pos} ${turn?'turn':''}">${S.dealer===i?'<span class="dealer" title="Dealer">D</span>':''}<span class="nm">${esc(seatName(i))}</span>
+  return `<div class="seat p-${pos} ${turn?'turn':''}" data-seat="${i}">${S.dealer===i?'<span class="dealer" title="Dealer">D</span>':''}<span class="nm">${esc(seatName(i))}</span>
     <span class="cnt">${backHTML('mini')}${S.hands[i].length}</span>${presence}${meta?`<span class="meta">${meta}</span>`:''}</div>`;
 }
 function deckHTML(){
@@ -447,7 +450,7 @@ function gameHTML(){
     }
     const dis=myTurn?'':'disabled';
     acts=`<div class="actions">
-      ${(sel.card||sel.items.length)&&myTurn?`<button class="act act-hint" data-act="clear">${ICON.quit}<span>Clear</span></button>`:hintBtn(v,myTurn)}
+      ${(sel.card||sel.items.length)&&myTurn?`<button class="act act-hint" data-act="clear">${ICON.quit}<span>Clear</span></button>`:''}
       <button class="act act-drop" data-act="drop" ${canDrop?'':'disabled'}><span>Drop</span></button>
       ${builds.length?builds.map(o=>`<button class="act act-build" data-act="build" data-v="${o.V}"><span>Build ${o.V}${o.multiple?' ×2':''}</span></button>`).join(''):`<button class="act act-build" disabled><span>Build</span></button>`}
       <button class="act act-take" data-act="take" ${canTake?'':'disabled'}><span>Take</span></button>
@@ -463,7 +466,7 @@ function gameHTML(){
 
   const stale=online&&ON.stale?`<div class="say warn" style="flex:none;text-align:center">Can't reach the game. What you see may be out of date.</div>`:'';
   return `<div class="top">${scoreTabHTML()}
-    ${menuHTML()}</div>
+    ${menuHTML(hintBtn(v,myTurn))}</div>
   ${stale}
   <div class="tabletop">
     <div class="cloth"></div><div class="lamp"></div>
@@ -486,12 +489,14 @@ function tick(){
   clearTimeout(timer);
   if(online||screen!=='game'||!S||S.phase!=='play'||S.pending)return;
   const seat=S.turn;if(S.humans[seat])return;
+  // Bots take a moment to think, show the card they're playing, then play it.
+  const think=isB()&&!S.trick.length&&S.lastTrick?1700:1000;
   timer=setTimeout(()=>{
     const m=gBest(seat);
     if(m.type==='swap'){gApply(seat,m);render();tick();return}
     S.pending={seat,m};render();
-    timer=setTimeout(()=>{S.pending=null;gApply(seat,m);render();tick()},isB()?(S.trick.length===S.n-1?900:700):m.type==='trail'?650:1000);
-  },500);
+    timer=setTimeout(()=>{S.pending=null;gApply(seat,m);render();tick()},isB()?(S.trick.length===S.n-1?1300:1000):m.type==='trail'?1000:1400);
+  },think);
 }
 function humanMove(m){
   const v=viewerSeat();gApply(v,m);resetSel();render();
@@ -659,8 +664,8 @@ function botCheck(){
     ON.botTimer=setTimeout(()=>{
       if(!ON.data||ON.data.rev!==rev||!S){return}
       S.pending=null;gApply(seat,m);render();pushState();
-    },800);
-  },600);
+    },isB()?1100:1300);
+  },isB()&&S&&!S.trick.length&&S.lastTrick?1600:1000);
 }
 function leaveOnline(){detach();screen='setup';S=null;render();loadMine()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&online)fetchLatest()});

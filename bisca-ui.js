@@ -93,7 +93,7 @@ function bTrickHTML(){
   if(S.pending&&S.pending.m.type==='play')cards=[...cards,{seat:S.pending.seat,card:S.pending.m.card,incoming:true}];
   if(!cards.length&&S.lastTrick){cards=S.lastTrick.cards;done=S.lastTrick}
   const slots=cards.map(t=>{const j=jit(t.card.id);const w=done&&t.seat===done.winner;
-    return `<div class="tslot ts-${relPos(t.seat)} ${t.incoming?'incoming':''} ${done?'done':''} ${w?'won':''}" style="rotate:${j.r}deg">${cardHTML(t.card)}</div>`}).join('');
+    return `<div data-by="${t.seat}" class="tslot ts-${relPos(t.seat)} ${t.incoming?'incoming':''} ${done?'done':''} ${w?'won':''}" style="rotate:${j.r}deg">${cardHTML(t.card)}</div>`}).join('');
   const tag=done?`<span class="tag ttag ${unitOf(done.winner)===(v>=0?unitOf(v):-9)?'mine':''}">${esc(seatName(done.winner))} took it${done.pts?` · ${done.pts}`:''}</span>`:'';
   return `<div class="trick">${slots}${tag}</div>`;
 }
@@ -126,7 +126,6 @@ function biscaHTML(){
     }
     const can2=myTurn&&bCanSwap(v);
     acts=`<div class="actions">
-      ${hintBtn(v,myTurn)}
       ${can2?`<button class="act act-build" data-act="bswap"><span>Swap 2 for ${lbl(S.trump)}</span></button>`:''}
       <button class="act act-take" data-act="bplay" ${myTurn&&p&&ok.has(p.id)?'':'disabled'}><span>Play${p?' '+lbl(p):''}</span></button>
     </div>`;
@@ -140,7 +139,7 @@ function biscaHTML(){
   if(!say)say=S.log.length?S.log[S.log.length-1]:'';
   const stale=online&&ON.stale?`<div class="say warn" style="flex:none;text-align:center">Can't reach the game. What you see may be out of date.</div>`:'';
   return `<div class="top">${bScoreTabHTML()}
-    ${menuHTML()}</div>
+    ${menuHTML(hintBtn(v,myTurn))}</div>
   ${stale}
   <div class="tabletop">
     <div class="cloth"></div><div class="lamp"></div>
