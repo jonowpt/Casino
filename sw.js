@@ -1,7 +1,7 @@
 // Bump VERSION on every release so phones pick up the new files.
 // cache:'reload' skips the browser HTTP cache, otherwise a new worker can store the old index.html.
-const VERSION = 'cartas-20';
-const SHELL = ['./', 'index.html', 'app.css?v=20', 'config.js?v=20', 'logic.js?v=20', 'bisca.js?v=20', 'bisca-ui.js?v=20', 'arrisca.js?v=20', 'arrisca-ui.js?v=20', 'fx.js?v=20', 'ui.js?v=20', 'fb.js?v=20',
+const VERSION = 'cartas-21';
+const SHELL = ['./', 'index.html', 'app.css?v=21', 'config.js?v=21', 'logic.js?v=21', 'bisca.js?v=21', 'bisca-ui.js?v=21', 'arrisca.js?v=21', 'arrisca-ui.js?v=21', 'fx.js?v=21', 'ui.js?v=21', 'fb.js?v=21',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => {
@@ -33,6 +33,7 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const w = list.find(c => c.url.startsWith(self.registration.scope));
-    return w ? w.focus() : self.clients.openWindow(self.registration.scope);
+    if (w) { w.postMessage('turn'); return w.focus(); }
+    return self.clients.openWindow(self.registration.scope + '?turn=1');
   }));
 });

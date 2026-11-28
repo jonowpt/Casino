@@ -958,3 +958,12 @@ input.txt{box-sizing:border-box}
 .stab th{text-align:left;font-weight:700;color:var(--text)}
 .stab tr:first-child td{font-size:11px;color:var(--muted);font-weight:600}
 .stab tr+tr{border-top:1px solid color-mix(in srgb, var(--text) 10%, transparent)}
+/* your turn banner on the home screen */
+.turnbanner{display:flex;flex-direction:column;gap:6px}
+.tbrow{display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:left;padding:12px 14px;border-radius:14px;
+  background:color-mix(in srgb, var(--go) 22%, var(--panel));box-shadow:inset 0 0 0 1.5px var(--go), 0 4px 14px rgba(0,0,0,.3);color:var(--text);animation:tbpulse 2.4s ease-in-out infinite}
+.tbrow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.tbrow b{color:var(--text)}
+.tbrow em{font-style:normal;font-weight:800;font-size:14px;padding:6px 14px;border-radius:999px;background:var(--go);color:#fff;flex:none}
+@keyframes tbpulse{50%{box-shadow:inset 0 0 0 1.5px var(--go), 0 4px 22px color-mix(in srgb, var(--go) 45%, transparent)}}
+:root[data-skin="contrast"] .tbrow em{color:#000}

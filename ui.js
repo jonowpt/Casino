@@ -275,6 +275,27 @@ async function notifyTurn(){
   }catch(e){}
 }
 
+// Online games waiting on you, shown at the top of the home screen whatever tab you're on.
+function myTurnGames(){
+  if(!ON.ready||!ON.mine)return [];
+  return ON.mine.map(normalize).filter(d=>{const seat=d.seats.findIndex(x=>x.uid===ON.uid);return d.status==='playing'&&d.state&&d.state.phase==='play'&&d.state.turn===seat});
+}
+function turnBannerHTML(){
+  const g=myTurnGames();if(!g.length)return '';
+  return `<div class="turnbanner">${g.map(d=>{const seat=d.seats.findIndex(x=>x.uid===ON.uid);const others=d.seats.filter((x,i)=>i!==seat&&!x.bot).map(x=>x.name).filter(Boolean).join(', ');
+    return `<button class="tbrow" data-act="resume" data-code="${esc(d.code)}"><span><b>Your turn</b> in ${GNAME[d.game]||'Casino'}${others?' with '+esc(others):''}</span><em>Play</em></button>`}).join('')}</div>`;
+}
+let autoTurn=/[?&]turn/.test(location.search);
+if(autoTurn)try{history.replaceState(null,'',location.pathname)}catch(e){}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='turn'){autoTurn=true;if(!online)loadMine()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!online&&screen==='setup')loadMine()});
+// Opened from a "Your turn" alert: go straight to the game if there's only one waiting.
+function autoResume(){
+  if(!autoTurn||online||screen!=='setup'||!prof)return;
+  autoTurn=false;const g=myTurnGames();
+  if(g.length===1)attach(ON.db.doc('games/'+g[0].code));
+}
+
 /* ---------- family stats: Jono's view of how the app gets used ---------- */
 let statsData=null;
 function loadStats(){
@@ -311,6 +332,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [21,['Your online games now show at the top of the home screen when it\'s your turn. Tap Play to jump back in.','Tapping a Your turn alert takes you straight to the game.']],
   [20,['Online games can ping your phone when it\'s your move, even with the app closed. A game can last all day!','Switch it on in Settings, under Turn alerts. On iPhone, add Cartas to your home screen first.']],
   [19,['Choose how good the bots are: Easy, Normal or Hard. Find it in Table & rules.','Hard bots count cards. Good luck!','Hints got smarter too.']],
   [18,['This card! It shows what changed after each update.','Find every update any time: ? then What\'s new.']],
@@ -766,6 +788,7 @@ function setupHTML(){
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
+    ${turnBannerHTML()}
     <div class="decks three">${gameCardHTML('casino')}${gameCardHTML('bisca')}${gameCardHTML('arrisca')}</div>
     <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
     ${homeTab==='board'?boardHTML():body}
@@ -996,7 +1019,7 @@ async function initOnline(){
 }
 async function loadMine(){
   if(!ON.ready)return;
-  try{ON.mine=await ON.db.myGames();if(screen==='setup')softRender()}catch(e){}
+  try{ON.mine=await ON.db.myGames();if(screen==='setup'){softRender();autoResume()}}catch(e){}
 }
 const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ';
 function mkCode(){let s='';for(let i=0;i<4;i++)s+=CODE_CH[Math.floor(Math.random()*CODE_CH.length)];return s}
