@@ -439,7 +439,7 @@ function welcomeHTML(){
       <div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="iam" data-v="${esc(welcomeAsk.pid)}">Yes, that's me</button><button class="btn" data-act="iamnew">No, I'm someone new</button></div>`
     :`${familyNames().length?`<span class="kicker">Who's playing?</span><div class="namechips">${familyNames().map(o=>`<button class="chip" data-act="iam" data-v="${esc(o.pid)}">${av(o.name)}<span>${esc(o.name)}</span></button>`).join('')}</div><span class="kicker">Or someone new</span>`:'<span class="kicker">What do we call you?</span>'}
     <input class="txt" id="welcome-name" maxlength="12" placeholder="Your name" autocomplete="nickname" aria-label="Your name">`}
-    <p class="note">No account needed. You only do this once on each phone.</p></section>
+    <p class="note">No account needed. Only once per phone.</p></section>
     <div class="dealbar"><span></span><button class="deal" data-act="welcome">Let's play</button></div></div>`;
 }
 function statsPanel(){
@@ -459,7 +459,7 @@ function installPanel(){
   return '';
 }
 function skinsHTML(){
-  return `<div class="overlay" data-act="closeSkins"><div class="sheet" data-stop><h2>Pick a look</h2><p class="note">Only changes this phone. Everyone else keeps their own.</p>
+  return `<div class="overlay" data-act="closeSkins"><div class="sheet" data-stop><h2>Pick a look</h2><p class="note">Just for this phone. Everyone picks their own.</p>
     ${skinButtons()}
     <div class="row"><button class="btn primary" data-act="closeSkins">Done</button></div></div></div>`;
 }
@@ -640,7 +640,8 @@ function scorecardHTML(){
   const R=S.result,U=units(),v=viewerSeat(),myU=v>=0?unitOf(v):-1;
   const over=S.phase==='over';
   const title=over?`${esc(unitLabel(R.winner)==='Us'||unitLabel(R.winner)==='Me'?(S.teams?'We win!':'I win!'):unitName(R.winner)+(S.teams?' win!':' wins!'))}`:`Deal ${S.dealNo}`;
-  const body=R.rows.map(r=>`<tr><td>${r.label}</td>${r.detail.map((d,i)=>{
+  const short=l=>l==='Most cards'?'Cards':l==='Most spades'?'Spades':l.startsWith('Menina')?'Menina':l;
+  const body=R.rows.map(r=>`<tr><td>${short(r.label)}</td>${r.detail.map((d,i)=>{
     const p=r.pts[i];const show=r.label.startsWith('Most')?`${d}${p?` <b>+${p}</b>`:''}`:(p?`+${p}`:'');
     return `<td>${show||'–'}</td>`}).join('')}</tr>`).join('');
   return `<div class="overlay"><div class="scrapwrap"><div class="scrap">
@@ -648,7 +649,7 @@ function scorecardHTML(){
     <h2>${title}</h2>
     <table><thead><tr><th></th>${U.map(u=>`<th>${esc(unitLabel(u))}</th>`).join('')}</tr></thead><tbody>
     ${body}
-    <tr class="deal"><td>This deal</td>${R.totals.map(t=>`<td>+${t}</td>`).join('')}</tr>
+    <tr class="dealrow"><td>Deal</td>${R.totals.map(t=>`<td>+${t}</td>`).join('')}</tr>
     <tr class="game"><td>Total</td>${U.map((u,i)=>{const prev=S.scores[u]-R.totals[i];const now=S.scores[u];const txt=R.totals[i]?`<s>${prev}</s>${now}`:`${now}`;return `<td>${u===R.winner?`<span class="circled">${txt}</span>`:txt}</td>`}).join('')}</tr>
     </tbody></table>
     <div class="note">${over?'Good game.':`First to ${S.target}. ${myU>=0?'':''}`}</div>

@@ -454,7 +454,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .scrap th{font-size:1.05em}
 .scrap td:first-child,.scrap th:first-child{text-align:left;font-size:.88em;color:var(--ink-soft);white-space:normal}
 .scrap td b{font-weight:400}
-.scrap .deal td{border-top:3px solid var(--ink)}
+.scrap .dealrow td{border-top:3px solid var(--ink)}
 .scrap .game td{font-size:1.5em}
 .scrap s{opacity:.5;font-size:.9em;margin-right:5px}
 .scrap .note{font-size:.88em;margin-top:8px;color:var(--ink-soft)}
@@ -741,3 +741,69 @@ input.txt{box-sizing:border-box}
 :root[data-skin="contrast"] .scoretab small{display:none}
 .scoretab .u i{flex:0 1 auto}
 .scoretab small{flex:none}
+
+/* ---------- score paper on a 30px grid: every row's text sits on its own ruled line ---------- */
+.scrap,.slip{--lh:30px;background-image:linear-gradient(90deg, transparent 30px, var(--margin) 30px 31px, transparent 31px),repeating-linear-gradient(180deg, transparent 0 29px, var(--rule) 29px 30px),var(--paper-tex)!important;
+  background-position:0 0,0 0,0 0!important}
+.slip{padding-top:var(--lh);padding-bottom:var(--lh);padding-left:40px}
+.scrap{padding-top:var(--lh);padding-bottom:var(--lh)}
+.scrap h2{height:calc(var(--lh) * 2);margin:0;display:flex;align-items:flex-end;padding-bottom:5px;box-sizing:border-box;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:min(1.6em, 30px)}
+.slip h2{height:var(--lh);margin:0;display:flex;align-items:flex-end;padding-bottom:4px;box-sizing:border-box;line-height:1;white-space:nowrap;overflow:hidden;font-size:min(1.3em, 24px)}
+.scrap table,.slip table{table-layout:fixed;width:100%}
+.scrap tr,.slip tr{height:var(--lh)}
+.scrap td,.scrap th,.slip td,.slip th{height:var(--lh);padding:0 3px 4px;vertical-align:bottom;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.scrap td:first-child,.scrap th:first-child,.slip td:first-child,.slip th:first-child{width:27%;white-space:nowrap;font-size:.82em}
+.slip td:first-child,.slip th:first-child{width:24%}
+.scrap .dealrow td{border-top:0;background:linear-gradient(var(--ink),var(--ink)) 0 0/100% 2.5px no-repeat}
+.scrap .game td{font-size:1.32em;line-height:.9;overflow:visible}
+.slip .tot td{font-size:1.32em;line-height:.9}
+.scrap .game td:first-child,.slip .tot td:first-child{font-size:.82em;line-height:1}
+.scrap td b{font-size:.85em}
+.circled{border:0!important;padding:0 2px!important;position:relative;display:inline-block;transform:none!important}
+.circled::before{content:"";position:absolute;inset:-5px -8px -3px;border:2.5px solid var(--ink);border-radius:50%;transform:rotate(-4deg);pointer-events:none}
+.scrap .note,.slip .hint{height:var(--lh);margin:0;display:flex;align-items:flex-end;padding-bottom:5px;box-sizing:border-box;line-height:1.1;overflow:hidden}
+.slip .hint{height:auto;min-height:var(--lh);padding-top:6px}
+
+/* High contrast: bold but proportioned so corner and centre never touch, even on small table cards */
+:root[data-skin="contrast"] .card .tl,:root[data-skin="contrast"] .card .br{font-size:calc(var(--w) * .31);line-height:.84;letter-spacing:-.04em}
+:root[data-skin="contrast"] .card .mid{font-size:calc(var(--w) * .46)}
+:root[data-skin="contrast"] .card.face .mid span{font-size:calc(var(--w) * .28);padding:5% 10%}
+/* deal button: dark with a yellow edge instead of a big glaring yellow slab */
+:root[data-skin="contrast"] button.deal{background:#111;color:#fff;text-shadow:none;box-shadow:inset 0 0 0 3px #ffd400, 0 8px 20px rgba(0,0,0,.6)}
+:root[data-skin="contrast"] .btn.primary{color:#000}
+
+/* ===== design pass ===== */
+/* top bar: tighter icons and no small print in the score tab, so names fit on a 360px phone */
+.menu{gap:6px}
+.ib{min-width:36px;height:36px}
+.top .scoretab small{display:none}
+.top .scoretab{gap:12px;padding:5px 11px}
+/* deck sits clear of the name tags and its own label */
+.deck.k-t{top:58px;right:12px}
+.deck.k-r{top:58px;right:8px}
+.deck.k-b{bottom:56px;left:12px}
+.deck.k-l{bottom:56px;left:8px}
+.deck.k-l .lbl,.deck.k-r .lbl{margin-top:12px}
+.deck.k-b .lbl,.deck.k-t .lbl{margin-bottom:2px}
+/* Bisca: trump card shown face up beside the deck, label underneath */
+.bdeck{flex-direction:column!important;gap:12px}
+.bdeck .bpile{position:static;display:flex;align-items:flex-end;gap:10px;width:auto!important;height:auto!important}
+.bdeck .bpile .stack{position:relative;left:auto;top:auto}
+.btrump{position:static!important;rotate:8deg}
+.bdeck.k-t .bpile,.bdeck.k-r .bpile{flex-direction:row-reverse}
+.bdeck .lbl{white-space:nowrap}
+.bdeck.k-b{bottom:56px;left:12px}
+.bdeck.k-t{top:58px;right:12px}
+/* leaderboard wins in a clean number face (handwritten 1s read as ")" or "I") */
+.board .wins b{font-family:var(--f-body);font-weight:700;font-size:24px;font-variant-numeric:tabular-nums}
+/* look picker: two columns so settings is half as long */
+.skins{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.skin .sw{height:44px}
+.skin small{font-size:11.5px}
+/* light skin: inputs and segmented controls looked disabled (grey on white) */
+:root[data-skin="light"] input.txt{background:#fff;border-color:#cfc6b6;color:#1f1b16}
+:root[data-skin="light"] .seg{background:rgba(60,40,20,.07)}
+:root[data-skin="light"] .seg button[aria-pressed="true"]{box-shadow:0 1px 3px rgba(0,0,0,.18)}
+:root[data-skin="future"] .act:disabled{color:rgba(220,240,255,.6);opacity:.6}
+:root[data-skin="light"] .link{color:#8a5a00}
+:root[data-skin="light"] .board li.me-row .ln b,:root[data-skin="light"] .board .wins b{color:#8a5a00}

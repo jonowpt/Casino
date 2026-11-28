@@ -72,7 +72,7 @@ function bScorecardHTML(){
     <table><thead><tr><th></th>${U.map(u=>`<th>${esc(unitLabel(u))}</th>`).join('')}</tr></thead><tbody>
     <tr><td>Points</td>${R.pts.map(p=>`<td>${p}</td>`).join('')}</tr>
     <tr><td>Tricks</td>${U.map(u=>`<td>${S.tricks[u]}</td>`).join('')}</tr>
-    <tr class="deal"><td>This hand</td>${R.awards.map(a=>`<td>${a?`+${a} game${a>1?'s':''}`:'–'}</td>`).join('')}</tr>
+    <tr class="dealrow"><td>This hand</td>${R.awards.map(a=>`<td>${a?`+${a} game${a>1?'s':''}`:'–'}</td>`).join('')}</tr>
     <tr class="game"><td>Games</td>${U.map((u,i)=>{const now=S.games[u],prev=now-R.awards[i];const txt=R.awards[i]?`<s>${prev}</s>${now}`:`${now}`;return `<td>${u===R.winner?`<span class="circled">${txt}</span>`:txt}</td>`}).join('')}</tr>
     </tbody></table>
     <div class="note">${R.hand<0?'60 all, nobody scores.':over?'Good game.':`61 wins a game, 91 wins two. First to ${S.matchTo}.`}</div>
