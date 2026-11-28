@@ -136,11 +136,18 @@ async function boot() {
   }
 
   // Turn alerts: each phone's push subscription, so other players can poke it when it's their turn.
-  async function savePush(sub) { await D.set(D.ref(db, `push/${uid}`), { sub: JSON.stringify(sub), at: Date.now() }); }
+  async function savePush(sub, pid) { await D.set(D.ref(db, `push/${uid}`), { sub: JSON.stringify(sub), at: Date.now(), ...(pid ? { pid } : {}) }); }
+  // Every phone a person has alerts on (one person can have more than one phone).
+  async function pushFor(pid) { const s = await D.get(D.query(D.ref(db, 'push'), D.orderByChild('pid'), D.equalTo(pid))); return Object.values(s.val() || {}); }
+
+  // Invites: invites/{pid}/{code} = {from, fpid, game, at}. The invited person sees them on their home screen.
+  async function sendInvite(pid, code, o) { await D.set(D.ref(db, `invites/${pid}/${code}`), o); }
+  async function myInvites(pid) { const s = await D.get(D.ref(db, `invites/${pid}`)); return s.val() || {}; }
+  async function dropInvite(pid, code) { try { await D.remove(D.ref(db, `invites/${pid}/${code}`)); } catch (e) {} }
   async function removePush() { try { await D.remove(D.ref(db, `push/${uid}`)); } catch (e) {} }
   async function getPush(u) { const s = await D.get(D.ref(db, `push/${u}`)); return s.val(); }
 
-  return { uid, doc, listRecent, savePush, removePush, getPush, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
+  return { uid, doc, listRecent, savePush, removePush, getPush, pushFor, sendInvite, myInvites, dropInvite, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });

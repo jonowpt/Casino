@@ -1,7 +1,7 @@
 // Bump VERSION on every release so phones pick up the new files.
 // cache:'reload' skips the browser HTTP cache, otherwise a new worker can store the old index.html.
-const VERSION = 'cartas-22';
-const SHELL = ['./', 'index.html', 'app.css?v=22', 'config.js?v=22', 'logic.js?v=22', 'bisca.js?v=22', 'bisca-ui.js?v=22', 'arrisca.js?v=22', 'arrisca-ui.js?v=22', 'fx.js?v=22', 'celebrate.js?v=22', 'ui.js?v=22', 'fb.js?v=22',
+const VERSION = 'cartas-23';
+const SHELL = ['./', 'index.html', 'app.css?v=23', 'config.js?v=23', 'logic.js?v=23', 'bisca.js?v=23', 'bisca-ui.js?v=23', 'arrisca.js?v=23', 'arrisca-ui.js?v=23', 'fx.js?v=23', 'celebrate.js?v=23', 'ui.js?v=23', 'fb.js?v=23',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => {
@@ -22,10 +22,11 @@ self.addEventListener('fetch', e => {
   }
 });
 
-// Turn alerts: the push carries no data, so the message is always the same.
+// Turn alerts and invites: the push carries no data, so one message covers both. Tapping opens the home screen,
+// which shows the Your turn banner or the invite.
 self.addEventListener('push', e => {
-  e.waitUntil(self.registration.showNotification('Your turn in Cartas', {
-    body: 'The family is waiting for your move.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+  e.waitUntil(self.registration.showNotification('Cartas', {
+    body: 'You\'re up! Your move, or someone wants to play.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
     tag: 'cartas-turn', renotify: true, vibrate: [60, 80, 60],
   }));
 });

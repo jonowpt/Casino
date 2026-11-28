@@ -23,6 +23,15 @@
         ".validate": "newData.hasChildren(['skin']) && newData.child('skin').isString() && newData.child('skin').val().length < 20"
       }
     },
+    "invites": {
+      "$pid": {
+        ".read": "auth != null",
+        "$code": {
+          ".write": "auth != null && $code.matches(/^[A-Z]{4}$/)",
+          ".validate": "newData.hasChildren(['from', 'game', 'at']) && newData.child('from').isString() && newData.child('from').val().length <= 12 && newData.child('game').isString() && newData.child('game').val().length < 12 && newData.child('at').isNumber()"
+        }
+      }
+    },
     "results": {
       ".read": "auth != null",
       ".indexOn": ["at"],
@@ -64,6 +73,8 @@
       }
     },
     "push": {
+      ".read": "auth != null",
+      ".indexOn": ["pid"],
       "$uid": {
         ".read": "auth != null",
         ".write": "auth != null && auth.uid === $uid",

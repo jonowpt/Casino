@@ -970,3 +970,9 @@ input.txt{box-sizing:border-box}
 
 /* End of game animation playing: hold the result card back until it's done */
 body.fxend #app .overlay{visibility:hidden}
+
+/* invites: banner on the invited person's home screen, list on the waiting screen */
+.tbbtns{display:flex;align-items:center;gap:10px;flex:none;overflow:visible!important}
+.tbgo{font-weight:800;font-size:14px;padding:6px 14px;border-radius:999px;background:var(--go);color:#fff;border:0}
+.invlist div{align-items:center}
+.invlist span{display:flex;align-items:center;gap:8px;min-width:0}

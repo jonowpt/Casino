@@ -245,7 +245,7 @@ async function pushSubscribe(ask){
   else if(Notification.permission!=='granted')return false;
   const reg=await navigator.serviceWorker.ready;
   const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64k(PUSHC.key)});
-  await ON.db.savePush(sub.toJSON());return true;
+  await ON.db.savePush(sub.toJSON(),prof&&prof.pid);return true;
 }
 async function alertsSet(on){
   pushMsg='';
@@ -274,6 +274,48 @@ async function notifyTurn(){
     const p=await ON.db.getPush(u);if(!p||!p.sub)return;
     await fetch(PUSHC.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:JSON.parse(p.sub).endpoint})});
   }catch(e){}
+}
+
+/* ---------- invites: ask a family member to your online game; their phone pings if alerts are on ---------- */
+ON.invites=[];ON.invited={};
+async function loadInvites(){
+  if(!ON.ready||!prof||!ON.db.myInvites)return;
+  try{
+    const all=await ON.db.myInvites(prof.pid),keep=[];
+    await Promise.all(Object.entries(all).map(async([code,v])=>{
+      const s=await ON.db.doc('games/'+code).get().catch(()=>null);
+      const d=s&&s.exists?normalize(clean(s.data())):null;
+      const open=d&&d.status==='waiting'&&!d.members.includes(ON.uid)&&d.seats.some(x=>!x.bot&&!x.uid);
+      if(open&&Date.now()-(v.at||0)<86400000)keep.push({code,...v});else ON.db.dropInvite(prof.pid,code);
+    }));
+    ON.invites=keep.sort((a,b)=>b.at-a.at);if(screen==='setup'&&!online)softRender();
+  }catch(e){}
+}
+function inviteBannerHTML(){
+  if(!ON.invites.length)return '';
+  return `<div class="turnbanner">${ON.invites.map(v=>`<div class="tbrow"><span><b>${esc(v.from)}</b> invited you to ${GNAME[v.game]||'Casino'}</span><span class="tbbtns"><button class="link" data-act="noInvite" data-code="${esc(v.code)}">No thanks</button><button class="tbgo" data-act="takeInvite" data-code="${esc(v.code)}">Join</button></span></div>`).join('')}</div>`;
+}
+// Family you can invite to the game you're waiting in: everyone the app knows, minus you and whoever's already sitting.
+function invitePanelHTML(d){
+  if(!d||!ON.db.sendInvite||!d.seats.some(x=>!x.bot&&!x.uid))return '';
+  const seated=new Set(d.seats.map(x=>x.pid).filter(Boolean));
+  const P=familyPeople().filter(p=>p.pid!==prof.pid&&!seated.has(p.pid)).sort((a,b)=>b.c-a.c||b.at-a.at).slice(0,10);
+  if(!P.length)return '';
+  const st=ON.invited[d.code]||{};
+  return `<h3>Invite family</h3><div class="seatlist invlist">${P.map(p=>{const s=st[p.pid];
+    return `<div><span>${av(p.name)} ${esc(p.name)}</span>${s?`<small>${s==='ping'?'Invited, their phone pinged':s==='sent'?'Invited. They\'ll see it in Cartas':s==='busy'?'Sending…':'Couldn\'t send'}</small>`:`<button class="chip" data-act="invite" data-pid="${esc(p.pid)}">Invite</button>`}</div>`}).join('')}</div>`;
+}
+async function invite(pid){
+  const d=ON.data;if(!d||!ON.db.sendInvite)return;
+  const st=ON.invited[d.code]=ON.invited[d.code]||{};st[pid]='busy';render();
+  try{
+    await ON.db.sendInvite(pid,d.code,{from:prof.name,fpid:prof.pid,game:d.game,at:Date.now()});
+    let pinged=false;
+    if(PUSHC.url){const subs=await ON.db.pushFor(pid).catch(()=>[]);
+      await Promise.all(subs.map(p=>fetch(PUSHC.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:JSON.parse(p.sub).endpoint})}).then(()=>{pinged=true}).catch(()=>{})));}
+    st[pid]=pinged?'ping':'sent';
+  }catch(e){st[pid]='fail'}
+  render();
 }
 
 // Online games waiting on you, shown at the top of the home screen whatever tab you're on.
@@ -333,6 +375,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [23,['Invite family straight from the app: start an Online game and tap Invite next to their name.','If they have alerts on, their phone pings. Otherwise they see the invite next time they open Cartas.','Game codes still work too.']],
   [22,['Win a game and your cards bounce all over the screen. Lose and they fall off the table!','Not your thing? Switch it off in Settings.']],
   [21,['Your online games now show at the top of the home screen when it\'s your turn. Tap Play to jump back in.','Tapping a Your turn alert takes you straight to the game.']],
   [20,['Online games can ping your phone when it\'s your move, even with the app closed. A game can last all day!','Switch it on in Settings, under Turn alerts. On iPhone, add Cartas to your home screen first.']],
@@ -807,7 +850,7 @@ function setupHTML(){
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
-    ${turnBannerHTML()}
+    ${turnBannerHTML()}${inviteBannerHTML()}
     <div class="decks three">${gameCardHTML('casino')}${gameCardHTML('bisca')}${gameCardHTML('arrisca')}</div>
     <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
     ${homeTab==='board'?boardHTML():body}
@@ -820,8 +863,9 @@ function onlineWaitHTML(){
   if(d&&d.status==='waiting'){
     const rows=d.seats.map((x,i)=>`<div><span>${x.bot?esc(x.name):x.uid?esc(x.name):'<i>waiting…</i>'}</span><small>${i===ON.seat?'you':x.bot?'bot':d.n===4&&d.game!=='arrisca'?(i%2===ON.seat%2?'partner':'other team'):'opponent'}</small></div>`).join('');
     inner=`<h3>Game code</h3><div class="code" id="game-code">${esc(d.code)}</div>
-    <p>Send this code to the other ${d.seats.filter(x=>!x.bot&&!x.uid).length>1?'players':'player'}. They open the invite link (or the app, pick <b>Online</b> and type the code). The cards are dealt when every seat is filled.</p>
+    <p>Invite family below, or send this code to the other ${d.seats.filter(x=>!x.bot&&!x.uid).length>1?'players':'player'}. They open the invite link (or the app, pick <b>Online</b> and type the code). The cards are dealt when every seat is filled.</p>
     <div class="seatlist">${rows}</div>
+    ${invitePanelHTML(d)}
     <div class="actions left">${navigator.share?`<button class="btn primary" data-act="share">Send invite</button>`:''}<button class="btn ${navigator.share?'':'primary'}" data-act="copy">${ON.copied?'Copied':'Copy invite link'}</button><button class="btn ghost" data-act="leave">Back</button></div>`;
   }else if(d===null&&!ON.stale)inner=`<p>Connecting to the game…</p><div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
   else inner=`<p>${ON.msg?esc(ON.msg):"Can't reach the game right now. Check your connection."}</p><div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
@@ -1039,6 +1083,7 @@ async function initOnline(){
 async function loadMine(){
   if(!ON.ready)return;
   try{ON.mine=await ON.db.myGames();if(screen==='setup'){softRender();autoResume()}}catch(e){}
+  loadInvites();
 }
 const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ';
 function mkCode(){let s='';for(let i=0;i<4;i++)s+=CODE_CH[Math.floor(Math.random()*CODE_CH.length)];return s}
@@ -1070,7 +1115,7 @@ async function createOnline(){
     const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),arrisca:aOpts(),hints:hintCap(),bots:botLvl()}};
     startIfFull(d);
     await ref.set(clean(d));ON.db.track(code);
-    attach(ref);
+    loadNames();attach(ref);
   }catch(e){ON.msg=errMsg(e);render()}
 }
 async function joinOnline(raw,seatChoice){
@@ -1095,7 +1140,7 @@ async function joinOnline(raw,seatChoice){
       startIfFull(d);d.rev=(d.rev||0)+1;d.updatedAt=Date.now();return d;
     });
     if(!res.committed){ON.msg=fail==='taken'?'Someone just took that seat. Try again.':'Couldn\'t join. Try again.';ON.pick=null;render();return}
-    ON.db.track(code);
+    ON.db.track(code);if(ON.db.dropInvite)ON.db.dropInvite(prof.pid,code);
     ON.pick=null;S=null;attach(ref);
     if(res.data&&res.data.state)setTimeout(notifyTurn,4000);
   }catch(e){ON.msg=errMsg(e);ON.pick=null;render()}
@@ -1277,6 +1322,9 @@ app.addEventListener('click',e=>{
     case 'pickseat':joinOnline(ON.pick.code,+t.dataset.i);return;
     case 'cancelpick':ON.pick=null;break;
     case 'resume':attach(ON.db.doc('games/'+t.dataset.code));return;
+    case 'invite':invite(t.dataset.pid);return;
+    case 'takeInvite':ON.invites=ON.invites.filter(v=>v.code!==t.dataset.code);joinOnline(t.dataset.code);return;
+    case 'noInvite':ON.db.dropInvite(prof.pid,t.dataset.code);ON.invites=ON.invites.filter(v=>v.code!==t.dataset.code);break;
     case 'copy':{const code=inviteURL(ON.data&&ON.data.code);
       const done=()=>{ON.copied=true;render()};
       const fallback=()=>{const el=document.getElementById('game-code');if(el){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}};
