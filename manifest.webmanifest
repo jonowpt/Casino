@@ -1,7 +1,7 @@
 {
-  "name": "Casino",
-  "short_name": "Casino",
-  "description": "Portuguese capture-and-build Casino, on one phone or online.",
+  "name": "Cartas",
+  "short_name": "Cartas",
+  "description": "Casino and Bisca, on one phone or online.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

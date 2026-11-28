@@ -145,11 +145,11 @@ function render(){
   updateTitle();
 }
 function softRender(){const a=document.activeElement;if(a&&a.tagName==='INPUT')return;render()}
-function updateTitle(){document.title=(online&&S&&S.phase==='play'&&S.turn===ON.seat)?'Your turn · Casino':'Casino'}
+function updateTitle(){document.title=(online&&S&&S.phase==='play'&&S.turn===ON.seat)?'Your turn · Cartas':'Cartas'}
 
 function welcomeHTML(){
   return `<div class="setup"><div class="hero"><div class="spread">${cardHTML({r:10,s:'D'})}${cardHTML({r:1,s:'S'})}${cardHTML({r:2,s:'S'})}</div>
-    <div><h1>Casino</h1><p>The capture-and-build card game, at the kitchen table.</p></div></div>
+    <div><h1>Cartas</h1><p>Casino and Bisca, the way we play them at the kitchen table.</p></div></div>
     <div class="panel"><h3>Welcome</h3><label class="field"><span>What do we call you?</span><input class="txt" id="welcome-name" maxlength="12" placeholder="e.g. Jono" autocomplete="nickname"></label>
     <p class="note">No account needed. Your name and scores stay on this phone.</p>
     <div class="actions left"><button class="btn primary big" data-act="welcome">Let's play</button></div></div></div>`;
@@ -166,8 +166,8 @@ function statsPanel(){
 }
 function installPanel(){
   if(isStandalone())return '';
-  if(installEvt)return `<div class="panel"><h3>Install</h3><div class="seatrow"><span class="pos"><b>Add Casino to your phone</b>Opens like an app, works offline</span><button class="btn primary" data-act="install">Install</button></div></div>`;
-  if(isIOS())return `<div class="panel"><h3>Install</h3><p class="note">In Safari, tap the Share button, then <b>Add to Home Screen</b>. Casino then opens like an app.</p></div>`;
+  if(installEvt)return `<div class="panel"><h3>Install</h3><div class="seatrow"><span class="pos"><b>Add Cartas to your phone</b>Opens like an app, works offline</span><button class="btn primary" data-act="install">Install</button></div></div>`;
+  if(isIOS())return `<div class="panel"><h3>Install</h3><p class="note">In Safari, tap the Share button, then <b>Add to Home Screen</b>. Cartas then opens like an app.</p></div>`;
   return '';
 }
 function skinsHTML(){
@@ -676,7 +676,7 @@ app.addEventListener('click',e=>{
     case 'rename':renaming=!renaming;break;
     case 'saveName':if(setName((document.getElementById('rename')||{}).value))renaming=false;break;
     case 'install':if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}return;
-    case 'share':{const code=ON.data&&ON.data.code;navigator.share({title:'Casino',text:`Come play Casino with me. Game code ${code}`,url:inviteURL(code)}).catch(()=>{});return}
+    case 'share':{const code=ON.data&&ON.data.code;navigator.share({title:'Cartas',text:`Come play ${ON.data&&ON.data.game==='bisca'?'Bisca':'Casino'} with me. Game code ${code}`,url:inviteURL(code)}).catch(()=>{});return}
     case 'skins':showSkins=true;break;
     case 'closeSkins':if(e.target.closest('[data-stop]')&&!e.target.closest('button'))return;showSkins=false;break;
     case 'skin':skin=t.dataset.v;try{localStorage.setItem('casino-skin',skin)}catch(err){}applySkin();break;
