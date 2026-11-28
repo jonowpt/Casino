@@ -10,4 +10,4 @@ window.FIREBASE_CONFIG = {
 };
 
 // Turn alerts: the Cloudflare Worker that sends the push (see push/worker.js). Empty url hides the feature.
-window.PUSH = { url: '', key: 'BD4Pkw_JIzhJ9spVreJ7w99e_RC9iUE6INSDhlREDHAwVuSWgFCIk6qTYcCI3M2-ywocVx3jM-W8V5ZoaO23Q90' };
+window.PUSH = { url: 'https://cartas-push.jonowpt.workers.dev', key: 'BD4Pkw_JIzhJ9spVreJ7w99e_RC9iUE6INSDhlREDHAwVuSWgFCIk6qTYcCI3M2-ywocVx3jM-W8V5ZoaO23Q90' };

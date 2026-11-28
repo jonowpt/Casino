@@ -311,6 +311,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [20,['Online games can ping your phone when it\'s your move, even with the app closed. A game can last all day!','Switch it on in Settings, under Turn alerts. On iPhone, add Cartas to your home screen first.']],
   [19,['Choose how good the bots are: Easy, Normal or Hard. Find it in Table & rules.','Hard bots count cards. Good luck!','Hints got smarter too.']],
   [18,['This card! It shows what changed after each update.','Find every update any time: ? then What\'s new.']],
   [17,['New game for the kids: Arrisca. Flip cards, push your luck, don\'t bust!','Throw an emoji: tap 😀 on the table. Online, everyone sees it fly.','Casino tells you when it\'s the last hand, so you can plan your last pick up.','Your phone buzzes when it\'s your turn (Android). Switch it off in Settings.','Tell Jono what you think: ? then Send feedback.']],
