@@ -26,6 +26,8 @@ function migrate(c){
   if(!c.on)c.on={n:2,person:[true,true,true,true]};
   if(!c.mode)c.mode='local';
   if(typeof c.nick!=='string')c.nick='';
+  if(c.game!=='bisca')c.game='casino';
+  if(!c.bisca)c.bisca={n:2,hs:3,swap2:true,follow:false,matchTo:4};
   c.v=4;c.seats[0].human=true;
   return c;
 }
@@ -53,8 +55,9 @@ function recordResult(){
   const humans=S.humans.filter(Boolean).length;
   const kind=online?'online':humans>1?'pass':S.teams?'team':'solo';
   const won=S.result.winner===unitOf(seat);
-  st[kind].p++;if(won)st[kind].w++;
-  if(!online&&humans===1){st.streak=won?st.streak+1:0;st.best=Math.max(st.best,st.streak)}
+  const bk=isB()?(st.bisca||(st.bisca=blankStats())):st;
+  bk[kind].p++;if(won)bk[kind].w++;
+  if(!online&&humans===1&&!isB()){st.streak=won?st.streak+1:0;st.best=Math.max(st.best,st.streak)}
   st.done=[...st.done,S.gid].slice(-40);
   saveProf();
 }
@@ -81,6 +84,10 @@ const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigat
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(screen==='setup')softRender()});
 window.addEventListener('appinstalled',()=>{installEvt=null;softRender()});
+const isB=()=>!!(S&&S.game==='bisca');
+const gBest=(seat,noise)=>isB()?bBest(seat):bestMove(seat,noise);
+const gApply=(seat,m)=>isB()?bApply(seat,m):applyMove(seat,m);
+const gNext=()=>isB()?bNext():startDeal();
 const humanSeats=()=>S.humans.map((h,i)=>h?i:-1).filter(i=>i>=0);
 function viewerSeat(){
   if(online)return ON.seat;
@@ -130,7 +137,7 @@ function render(){
   else if(online&&!S)h=onlineWaitHTML();
   else h=gameHTML();
   if(showSkins)h+=skinsHTML();
-  if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${RULES}<div class="row"><button class="btn primary" data-act="closeRules">Got it</button></div></div></div>`;
+  if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${(S?S.game:cfg.game)==='bisca'?BRULES:RULES}<div class="row"><button class="btn primary" data-act="closeRules">Got it</button></div></div></div>`;
   recordResult();
   app.className='app'+(prof&&screen==='game'&&S?' game':'');
   app.innerHTML=h;
@@ -149,7 +156,9 @@ function welcomeHTML(){
 }
 function statsPanel(){
   const st=prof.stats,row=(l,x)=>x.p?`<div><span>${l}</span><small>${x.w} won of ${x.p} · ${Math.round(100*x.w/x.p)}%</small></div>`:'';
-  const rows=row('Against bots',st.solo)+row('With a bot partner',st.team)+row('Pass and play',st.pass)+row('Online',st.online);
+  const bs=st.bisca||blankStats();
+  const rows=row('Casino against bots',st.solo)+row('Casino with a bot partner',st.team)+row('Casino pass and play',st.pass)+row('Casino online',st.online)
+    +row('Bisca against bots',bs.solo)+row('Bisca with a bot partner',bs.team)+row('Bisca pass and play',bs.pass)+row('Bisca online',bs.online);
   return `<div class="panel"><h3>${esc(prof.name)}'s record</h3>${rows?`<div class="seatlist">${rows}</div>`:'<p class="note">No finished games yet.</p>'}
     ${st.best?`<p class="note">Best winning streak against bots: ${st.best}${st.streak?` · current ${st.streak}`:''}</p>`:''}
     <div class="seatrow"><span class="pos"><b>Name</b>Shown to other players online</span><button class="btn" data-act="rename">Change</button></div>
@@ -167,6 +176,7 @@ function skinsHTML(){
     <div class="row"><button class="btn primary" data-act="closeSkins">Done</button></div></div></div>`;
 }
 function scoreTabHTML(){
+  if(isB())return bScoreTabHTML();
   const U=units(),v=viewerSeat(),myU=v>=0?unitOf(v):-1;
   return `<button class="scoretab" data-peek aria-label="Score sheet. Hold to read it, or tap to pin it open">${U.map(u=>`<span class="u">${esc(unitLabel(u))} <b>${S.scores[u]}</b></span>`).join('')}<small>to ${S.target}<br>hold</small></button>`;
 }
@@ -187,7 +197,20 @@ const POS4=['You','Left','Partner','Right'];
 function setupHTML(){
   const local=cfg.mode!=='online';
   let body='';
-  if(local){
+  const bis=cfg.game==='bisca',bo=bOpts();
+  if(local&&bis){
+    const idx=bo.n===2?[0,2]:[0,1,2,3],L=bo.n===2?['You','Your opponent']:['You','On your left','Across from you (partner)','On your right'];
+    body=`${bSetupPanel()}
+    <div class="panel"><h3>Who's playing</h3>
+      ${idx.map((i,k)=>{const s=cfg.seats[i];return `<div class="seatrow"><label class="pos" for="seat-name-${i}"><b>${L[k]}</b>
+        <input class="txt" id="seat-name-${i}" data-name="${i}" value="${esc(s.name)}" maxlength="12"></label>
+        ${i===0?`<span class="note">Person</span>`:`<div class="seg"><button data-act="human" data-i="${i}" data-v="1" aria-pressed="${s.human}">Person</button><button data-act="human" data-i="${i}" data-v="0" aria-pressed="${!s.human}">Bot</button></div>`}
+      </div>`}).join('')}
+      <div class="note">More than one person on this phone? Pass it round. Each player's cards stay hidden until they tap to see them.</div>
+    </div>
+    ${lookPanel()}${statsPanel()}${installPanel()}
+    <div class="actions"><button class="btn ghost big" data-act="rules">How to play</button><button class="btn primary big" data-act="start">Deal the cards</button></div>`;
+  }else if(local){
     const lbl=['You','On your left','Across from you','On your right'];
     body=`<div class="panel"><h3>Teams</h3>
       <div class="seg"><button data-act="teams" data-v="1" aria-pressed="${cfg.teams}">Two teams</button><button data-act="teams" data-v="0" aria-pressed="${!cfg.teams}">Every player for themselves</button></div>
@@ -215,7 +238,7 @@ function setupHTML(){
         const d=normalize(raw);const seat=d.seats.findIndex(x=>x.uid===ON.uid);
         const others=d.seats.filter((x,i)=>i!==seat&&(x.uid||x.bot)).map(x=>x.name).join(', ');
         const st=d.status==='waiting'?'waiting for players':d.status==='over'?'finished':(d.state&&d.state.phase==='play'&&d.state.turn===seat?'your turn':'in play');
-        return `<button class="gamerow" data-act="resume" data-code="${esc(d.code)}"><b>${esc(d.code)}</b><span>${others?'with '+esc(others):'nobody yet'}</span><small class="${st==='your turn'?'hot':''}">${st}</small></button>`;
+        return `<button class="gamerow" data-act="resume" data-code="${esc(d.code)}"><b>${esc(d.code)}</b><span>${d.game==='bisca'?'Bisca':'Casino'} ${others?'with '+esc(others):'· nobody yet'}</span><small class="${st==='your turn'?'hot':''}">${st}</small></button>`;
       }).join('');
       const n=cfg.on.n;
       inner=`<p class="note">Playing as <b>${esc(prof.name)}</b></p>
@@ -229,14 +252,15 @@ function setupHTML(){
         ${mine?`<h3>Your games</h3><div class="gamelist">${mine}</div>`:''}`;
     }
     body=`<div class="panel"><h3>Online</h3>${inner}</div>
-      ${rulesPanel()}${lookPanel()}${statsPanel()}${installPanel()}
+      ${bis?bSetupPanel():rulesPanel()}${lookPanel()}${statsPanel()}${installPanel()}
       <div class="actions"><button class="btn ghost big" data-act="rules">How to play</button></div>`;
   }
   return `<div class="setup">
   <div class="hero">
-    <div class="spread">${cardHTML({r:10,s:'D'})}${cardHTML({r:1,s:'S'})}${cardHTML({r:2,s:'S'})}</div>
-    <div><h1>Casino</h1><p>The capture-and-build card game, at the kitchen table.</p></div>
+    <div class="spread">${bis?cardHTML({r:1,s:'H'})+cardHTML({r:7,s:'H'})+cardHTML({r:13,s:'C'}):cardHTML({r:10,s:'D'})+cardHTML({r:1,s:'S'})+cardHTML({r:2,s:'S'})}</div>
+    <div><h1>${bis?'Bisca':'Casino'}</h1><p>${bis?'Tricks and trumps, aces and sevens, at the kitchen table.':'The capture-and-build card game, at the kitchen table.'}</p></div>
   </div>
+  <div class="seg gamepick"><button data-act="game" data-v="casino" aria-pressed="${!bis}">Casino</button><button data-act="game" data-v="bisca" aria-pressed="${bis}">Bisca</button></div>
   <div class="seg"><button data-act="mode" data-v="local" aria-pressed="${local}">On this phone</button><button data-act="mode" data-v="online" aria-pressed="${!local}">Online</button></div>
   ${body}
   </div>`;
@@ -252,7 +276,7 @@ function onlineWaitHTML(){
     <div class="actions left">${navigator.share?`<button class="btn primary" data-act="share">Send invite</button>`:''}<button class="btn ${navigator.share?'':'primary'}" data-act="copy">${ON.copied?'Copied':'Copy invite link'}</button><button class="btn ghost" data-act="leave">Back</button></div>`;
   }else if(d===null&&!ON.stale)inner=`<p>Connecting to the game…</p><div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
   else inner=`<p>${ON.msg?esc(ON.msg):"Can't reach the game right now. Check your connection."}</p><div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
-  return `<div class="setup"><div class="hero"><div><h1>Casino</h1></div></div><div class="panel">${inner}</div></div>`;
+  return `<div class="setup"><div class="hero"><div><h1>${d&&d.game==='bisca'?'Bisca':'Casino'}</h1></div></div><div class="panel">${inner}</div></div>`;
 }
 
 function seatHTML(i){
@@ -270,6 +294,7 @@ function deckHTML(){
   return `<div class="deck k-${relPos(S.dealer)}" title="${S.deck.length} cards left to deal"><div class="stack" style="border-radius:5px;box-shadow:${sh.join(',')}">${backHTML()}</div><span class="lbl">${S.deck.length} left</span></div>`;
 }
 function slipHTML(){
+  if(isB())return bSlipHTML();
   const U=units(),v=viewerSeat(),myU=v>=0?unitOf(v):-1,P=U.map(u=>S.piles[u]);
   const cnt=P.map(p=>p.length),sp=P.map(p=>p.filter(c=>c.s==='S').length);
   const lead=a=>{const m=Math.max(...a);return a.map(x=>m>0&&x===m&&a.filter(y=>y===m).length===1)};
@@ -289,6 +314,7 @@ function slipHTML(){
     ${online?`<div class="hint">Game ${esc(ON.data.code)}</div>`:''}</div>`;
 }
 function scorecardHTML(){
+  if(isB())return bScorecardHTML();
   const R=S.result,U=units(),v=viewerSeat(),myU=v>=0?unitOf(v):-1;
   const over=S.phase==='over';
   const title=over?`${esc(unitLabel(R.winner)==='Us'||unitLabel(R.winner)==='Me'?(S.teams?'We win!':'I win!'):unitName(R.winner)+(S.teams?' win!':' wins!'))}`:`Deal ${S.dealNo}`;
@@ -310,6 +336,7 @@ function scorecardHTML(){
 }
 
 function gameHTML(){
+  if(isB())return biscaHTML();
   const v=viewerSeat(),pend=S.pending;
   const myTurn=v>=0&&S.turn===v&&S.phase==='play'&&!pend&&!ON.busy;
   const taking=pend?pend.m.items:[];
@@ -412,15 +439,18 @@ function tick(){
   if(online||screen!=='game'||!S||S.phase!=='play'||S.pending)return;
   const seat=S.turn;if(S.humans[seat])return;
   timer=setTimeout(()=>{
-    const m=bestMove(seat);S.pending={seat,m};render();
-    timer=setTimeout(()=>{S.pending=null;applyMove(seat,m);render();tick()},m.type==='trail'?650:1000);
+    const m=gBest(seat);
+    if(m.type==='swap'){gApply(seat,m);render();tick();return}
+    S.pending={seat,m};render();
+    timer=setTimeout(()=>{S.pending=null;gApply(seat,m);render();tick()},isB()?(S.trick.length===S.n-1?900:700):m.type==='trail'?650:1000);
   },500);
 }
 function humanMove(m){
-  const v=viewerSeat();applyMove(v,m);resetSel();render();
+  const v=viewerSeat();gApply(v,m);resetSel();render();
   if(online)pushState();else tick();
 }
 function localNewGame(){
+  if(cfg.game==='bisca'){bLocalNew();stamp();return}
   newGame({n:4,teams:cfg.teams,sweeps:cfg.sweeps,target:cfg.target,names:cfg.seats.map(s=>s.name),humans:cfg.seats.map(s=>s.human)});stamp();
 }
 
@@ -457,6 +487,11 @@ function mkCode(){let s='';for(let i=0;i<4;i++)s+=CODE_CH[Math.floor(Math.random
 function needNick(){const n=(prof&&prof.name||'').trim();if(!n){ON.msg='Type your name first.';render();return null}return n}
 function startIfFull(d){
   if(d.state||!d.seats.every(x=>x.bot||x.uid))return;
+  if(d.game==='bisca'){
+    const b=d.settings.bisca||{};
+    bNew({n:d.n,teams:d.n===4,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot),hs:d.n===2?b.hs:3,swap2:b.swap2,follow:b.follow,matchTo:b.matchTo});stamp();
+    d.state=clean(S);d.status='playing';S=null;return;
+  }
   newGame({n:d.n,teams:d.n===4,sweeps:d.settings.sweeps,target:d.settings.target,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot)});stamp();
   d.state=clean(S);d.status='playing';S=null;
 }
@@ -469,7 +504,7 @@ async function createOnline(){
     const n=cfg.on.n;
     const seats=n===2?[{uid:ON.uid,name:nick,bot:false},{uid:null,name:'',bot:false}]
       :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false}:{uid:null,name:BOTS[i-1],bot:true});
-    const d={code,n,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target}};
+    const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts()}};
     startIfFull(d);
     await ref.set(clean(d));ON.db.track(code);
     attach(ref);
@@ -570,11 +605,12 @@ function botCheck(){
   const rev=ON.data.rev;
   ON.botTimer=setTimeout(async()=>{
     if(!online||!ON.data||ON.data.rev!==rev||!S||S.humans[S.turn]||S.phase!=='play')return;
-    const seat=S.turn,m=bestMove(seat);
+    const seat=S.turn,m=gBest(seat);
+    if(m.type==='swap'){gApply(seat,m);render();pushState();return}
     S.pending={seat,m};render();
     ON.botTimer=setTimeout(()=>{
       if(!ON.data||ON.data.rev!==rev||!S){return}
-      S.pending=null;applyMove(seat,m);render();pushState();
+      S.pending=null;gApply(seat,m);render();pushState();
     },800);
   },600);
 }
@@ -611,7 +647,9 @@ const inviteURL=code=>location.origin+location.pathname+'?join='+encodeURICompon
 app.addEventListener('click',e=>{
   const t=e.target.closest('[data-act],[data-hand],[data-item]');
   if(!t)return;
-  if(t.dataset.hand){const id=t.dataset.hand;sel.card=sel.card===id?null:id;hintNote='';render();return}
+  if(t.dataset.hand){const id=t.dataset.hand;
+    if(isB()&&sel.card===id){const v=viewerSeat(),c=S.hands[v].find(x=>x.id===id);if(c&&bPlayable(v).some(x=>x.id===id)){humanMove({type:'play',card:c});return}}
+    sel.card=sel.card===id&&!isB()?null:id;hintNote='';render();return}
   if(t.dataset.item){const id=t.dataset.item;sel.items=sel.items.includes(id)?sel.items.filter(x=>x!==id):[...sel.items,id];hintNote='';render();return}
   const a=t.dataset.act;
   if(a==='closeRules'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
@@ -626,6 +664,14 @@ app.addEventListener('click',e=>{
     case 'target':cfg.target=+t.dataset.v;saveCfg();break;
     case 'sweeps':cfg.sweeps=t.dataset.v==='1';saveCfg();break;
     case 'rules':showRules=true;break;
+    case 'game':cfg.game=t.dataset.v;saveCfg();break;
+    case 'bn':cfg.bisca=Object.assign(bOpts(),{n:+t.dataset.v});saveCfg();break;
+    case 'bhs':cfg.bisca=Object.assign(bOpts(),{hs:+t.dataset.v});saveCfg();break;
+    case 'bswap2':cfg.bisca=Object.assign(bOpts(),{swap2:t.dataset.v==='1'});saveCfg();break;
+    case 'bfollow':cfg.bisca=Object.assign(bOpts(),{follow:t.dataset.v==='1'});saveCfg();break;
+    case 'bmatch':cfg.bisca=Object.assign(bOpts(),{matchTo:+t.dataset.v});saveCfg();break;
+    case 'bplay':{const c=S.hands[v].find(x=>x.id===sel.card);if(c)humanMove({type:'play',card:c});return}
+    case 'bswap':humanMove({type:'swap'});return;
     case 'welcome':if(!setName((document.getElementById('welcome-name')||{}).value))return;if(pendingJoin&&ON.ready){const q=pendingJoin;pendingJoin=null;render();joinOnline(q);return}break;
     case 'rename':renaming=!renaming;break;
     case 'saveName':if(setName((document.getElementById('rename')||{}).value))renaming=false;break;
@@ -651,12 +697,13 @@ app.addEventListener('click',e=>{
     case 'take':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'capture',card:p,items:[...sel.items]});return}
     case 'build':{const p=S.hands[v].find(c=>c.id===sel.card);const V=+t.dataset.v;const o=buildOptions(p,sel.items.map(id=>S.table.find(x=>x.id===id)),S.hands[v]).find(x=>x.V===V);humanMove({type:'build',card:p,items:[...sel.items],V,multiple:o.multiple});return}
     case 'drop':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'trail',card:p,items:[]});return}
-    case 'hint':{const m=bestMove(v,0);sel={card:m.card.id,items:[...m.items]};
+    case 'hint':if(isB()){const m=bBest(v);if(m.type==='swap'){sel={card:null,items:[]};hintNote=`Hint: swap your 2 for the ${lbl(S.trump)}.`}else{sel={card:m.card.id,items:[]};hintNote=`Hint: play the ${lbl(m.card)}.`}break}
+    {const m=bestMove(v,0);sel={card:m.card.id,items:[...m.items]};
       hintNote=m.type==='capture'?`Hint: take with ${lbl(m.card)}.`:m.type==='build'?`Hint: build ${m.V} with ${lbl(m.card)}.`:`Hint: drop ${lbl(m.card)}.`;break}
     case 'clear':resetSel();break;
-    case 'next':if(S.phase!=='dealEnd')return;startDeal();resetSel();render();if(online)pushState();else tick();return;
+    case 'next':if(S.phase!=='dealEnd')return;gNext();resetSel();render();if(online)pushState();else tick();return;
     case 'rematch':
-      if(online){newGame({n:S.n,teams:S.teams,sweeps:S.sweepsOn,target:S.target,names:S.names,humans:S.humans});stamp();resetSel();render();pushState()}
+      if(online){if(isB())bNew({n:S.n,teams:S.teams,names:S.names,humans:S.humans,hs:S.hs,swap2:S.swap2,follow:S.follow,matchTo:S.matchTo});else newGame({n:S.n,teams:S.teams,sweeps:S.sweepsOn,target:S.target,names:S.names,humans:S.humans});stamp();resetSel();render();pushState()}
       else{localNewGame();resetSel();render();tick()}
       return;
     case 'setup':screen='setup';S=null;clearTimeout(timer);break;

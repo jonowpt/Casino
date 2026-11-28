@@ -1,6 +1,6 @@
 // Bump VERSION on every release so phones pick up the new files.
-const VERSION = 'casino-2';
-const SHELL = ['./', 'index.html', 'app.css?v=2', 'config.js?v=2', 'logic.js?v=2', 'ui.js?v=2', 'fb.js?v=2',
+const VERSION = 'casino-3';
+const SHELL = ['./', 'index.html', 'app.css?v=3', 'config.js?v=3', 'logic.js?v=3', 'bisca.js?v=3', 'bisca-ui.js?v=3', 'ui.js?v=3', 'fb.js?v=3',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL))); });
 self.addEventListener('activate', e => {
