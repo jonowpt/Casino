@@ -948,3 +948,13 @@ input.txt{box-sizing:border-box}
 .newsv{display:flex;flex-direction:column;gap:6px}
 .newsn{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .newsv+.newsv{border-top:1px solid color-mix(in srgb, var(--text) 12%, transparent);padding-top:10px}
+/* family stats */
+.stiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stile{display:flex;flex-direction:column;padding:10px 12px;border-radius:12px;background:color-mix(in srgb, var(--text) 6%, transparent)}
+.stile b{font-size:24px;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}
+.stile span{font-size:12px;color:var(--muted)}
+.stab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.stab th,.stab td{padding:6px 4px;text-align:right}
+.stab th{text-align:left;font-weight:700;color:var(--text)}
+.stab tr:first-child td{font-size:11px;color:var(--muted);font-weight:600}
+.stab tr+tr{border-top:1px solid color-mix(in srgb, var(--text) 10%, transparent)}

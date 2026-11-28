@@ -63,6 +63,13 @@
         }
       }
     },
+    "push": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['sub', 'at']) && newData.child('sub').isString() && newData.child('sub').val().length < 2000 && newData.child('at').isNumber()"
+      }
+    },
     "feedback": {
       ".read": "auth != null",
       ".indexOn": ["at"],

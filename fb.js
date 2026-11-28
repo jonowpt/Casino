@@ -129,7 +129,18 @@ async function boot() {
     try { await D.set(D.ref(db, `starts/${gid}`), o); } catch (e) {}
   }
 
-  return { uid, doc, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
+  // Family stats for Jono: recent starts and sessions.
+  async function listRecent(path, by) {
+    const s = await D.get(D.query(D.ref(db, path), D.orderByChild(by), D.limitToLast(800)));
+    return Object.entries(s.val() || {}).map(([k, v]) => ({ id: k, ...v }));
+  }
+
+  // Turn alerts: each phone's push subscription, so other players can poke it when it's their turn.
+  async function savePush(sub) { await D.set(D.ref(db, `push/${uid}`), { sub: JSON.stringify(sub), at: Date.now() }); }
+  async function removePush() { try { await D.remove(D.ref(db, `push/${uid}`)); } catch (e) {} }
+  async function getPush(u) { const s = await D.get(D.ref(db, `push/${u}`)); return s.val(); }
+
+  return { uid, doc, listRecent, savePush, removePush, getPush, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });

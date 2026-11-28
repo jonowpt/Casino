@@ -136,3 +136,41 @@ function bBest(seat){
   }
   return play(cheapest(cards));
 }
+
+/* ---------- bot levels: 0 easy, 1 normal, 2 hard ---------- */
+// Once the stock is gone every card is known, so the hard bot plays the end perfectly.
+function bSolve(seat){
+  const me=unitOf(seat),memo=new Map();
+  const H=S.hands.map(h=>h.slice()),trick=S.trick.slice();
+  const playable=(h,tr)=>{if(S.follow&&tr.length){const s=h.filter(c=>c.s===tr[0].card.s);if(s.length)return s}return h};
+  function go(turn,tr){
+    if(H.every(h=>!h.length)&&!tr.length)return 0;
+    const key=turn+'|'+tr.map(t=>t.card.id).join()+'|'+H.map(h=>h.map(c=>c.id).sort().join()).join('/');
+    if(memo.has(key))return memo.get(key);
+    const mine=unitOf(turn)===me;let best=mine?-1e9:1e9;
+    for(const c of playable(H[turn],tr)){
+      const i=H[turn].indexOf(c);H[turn].splice(i,1);
+      const t2=[...tr,{seat:turn,card:c}];let v;
+      if(t2.length<S.n)v=go((turn+1)%S.n,t2);
+      else{const w=t2[bWinnerIdx(t2)].seat,p=bTotal(t2.map(x=>x.card));v=(unitOf(w)===me?p:-p)+go(w,[])}
+      H[turn].splice(i,0,c);
+      if(mine?v>best:v<best)best=v;
+    }
+    memo.set(key,best);return best;
+  }
+  let bm=null,bv=-1e9;
+  for(const c of playable(H[seat],trick)){
+    const i=H[seat].indexOf(c);H[seat].splice(i,1);
+    const t2=[...trick,{seat,card:c}];let v;
+    if(t2.length<S.n)v=go((seat+1)%S.n,t2);
+    else{const w=t2[bWinnerIdx(t2)].seat,p=bTotal(t2.map(x=>x.card));v=(unitOf(w)===me?p:-p)+go(w,[])}
+    H[seat].splice(i,0,c);
+    if(v>bv){bv=v;bm=c}
+  }
+  return {type:'play',card:bm};
+}
+function bBot(seat,lvl){
+  if(lvl===0){if(bCanSwap(seat))return {type:'swap'};const c=bPlayable(seat);if(Math.random()<.5)return {type:'play',card:c[Math.floor(Math.random()*c.length)]};return bBest(seat)}
+  if(lvl===2&&bStock()===0&&S.hands.reduce((a,h)=>a+h.length,0)<=(S.n===4?12:10))return bSolve(seat);
+  return bBest(seat);
+}

@@ -1,7 +1,7 @@
 // Bump VERSION on every release so phones pick up the new files.
 // cache:'reload' skips the browser HTTP cache, otherwise a new worker can store the old index.html.
-const VERSION = 'cartas-18';
-const SHELL = ['./', 'index.html', 'app.css?v=18', 'config.js?v=18', 'logic.js?v=18', 'bisca.js?v=18', 'bisca-ui.js?v=18', 'arrisca.js?v=18', 'arrisca-ui.js?v=18', 'fx.js?v=18', 'ui.js?v=18', 'fb.js?v=18',
+const VERSION = 'cartas-19';
+const SHELL = ['./', 'index.html', 'app.css?v=19', 'config.js?v=19', 'logic.js?v=19', 'bisca.js?v=19', 'bisca-ui.js?v=19', 'arrisca.js?v=19', 'arrisca-ui.js?v=19', 'fx.js?v=19', 'ui.js?v=19', 'fb.js?v=19',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => {
@@ -20,4 +20,19 @@ self.addEventListener('fetch', e => {
   } else if (/fonts\.(googleapis|gstatic)\.com|www\.gstatic\.com\/firebasejs/.test(u.href)) {
     e.respondWith(caches.open(VERSION).then(c => c.match(e.request).then(r => r || fetch(e.request).then(res => { c.put(e.request, res.clone()); return res; }))));
   }
+});
+
+// Turn alerts: the push carries no data, so the message is always the same.
+self.addEventListener('push', e => {
+  e.waitUntil(self.registration.showNotification('Your turn in Cartas', {
+    body: 'The family is waiting for your move.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+    tag: 'cartas-turn', renotify: true, vibrate: [60, 80, 60],
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => c.url.startsWith(self.registration.scope));
+    return w ? w.focus() : self.clients.openWindow(self.registration.scope);
+  }));
 });

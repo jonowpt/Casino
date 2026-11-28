@@ -8,3 +8,6 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "257692436171",
   appId: "1:257692436171:web:569186da5e0c754601fd4e"
 };
+
+// Turn alerts: the Cloudflare Worker that sends the push (see push/worker.js). Empty url hides the feature.
+window.PUSH = { url: '', key: 'BD4Pkw_JIzhJ9spVreJ7w99e_RC9iUE6INSDhlREDHAwVuSWgFCIk6qTYcCI3M2-ywocVx3jM-W8V5ZoaO23Q90' };

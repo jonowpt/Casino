@@ -67,12 +67,19 @@ function setName(n,pid){
   cfg.nick=n;cfg.seats[0].name=n;saveCfg();saveProf();keepStorage();return true;
 }
 const hintCap=()=>typeof cfg.hints==='number'?cfg.hints:3; // 0 off, -1 unlimited, else per player per game
-const stamp=(cap=hintCap())=>{S.gid=Math.random().toString(36).slice(2,10);S.startedAt=Date.now();logStart();S.hintCap=cap;S.hintsUsed=Array(S.n).fill(0)};
+const botLvl=()=>[0,1,2].includes(cfg.bots)?cfg.bots:1;
+const stamp=(cap=hintCap(),lvl=botLvl())=>{S.lvl=lvl;S.gid=Math.random().toString(36).slice(2,10);S.startedAt=Date.now();logStart();S.hintCap=cap;S.hintsUsed=Array(S.n).fill(0)};
 const hintsLeft=v=>{const c=S.hintCap;if(c===undefined||c<0)return Infinity;return Math.max(0,c-((S.hintsUsed||[])[v]||0))};
 function hintBtn(v,myTurn){
   if(S.hintCap===0)return '';
   const left=hintsLeft(v);
   return `<button class="ib hintib" data-act="hint" aria-label="Hint${left===Infinity?'':`, ${left} left`}" ${myTurn&&left>0?'':'disabled'}>${ICON.bulb}${left===Infinity?'':`<em>${left}</em>`}</button>`;
+}
+function botsPanel(){
+  const l=botLvl(),b=(v,t)=>`<button data-act="bots" data-v="${v}" aria-pressed="${l===v}">${t}</button>`;
+  const what=['Easy bots make plenty of mistakes. Good for little ones learning.','Normal bots play a fair, steady game.','Hard bots count cards and think a move ahead. Bring your A game.'][l];
+  return `<div class="panel"><h3>Bots</h3><div class="seg">${b(0,'Easy')}${b(1,'Normal')}${b(2,'Hard')}</div>
+    <div class="note">${what}${cfg.game==='arrisca'&&l===2?' Arrisca is mostly luck, so Hard plays like Normal there.':''}${cfg.mode==='online'?' Applies to bots in games you start.':''}</div></div>`;
 }
 function hintsPanel(){
   const h=hintCap(),b=(v,t)=>`<button data-act="hints" data-v="${v}" aria-pressed="${h===v}">${t}</button>`;
@@ -166,7 +173,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;softRender()});
 const isB=()=>!!(S&&S.game==='bisca');
 const isA=()=>!!(S&&S.game==='arrisca');
 const GNAME={casino:'Casino',bisca:'Bisca',arrisca:'Arrisca'};
-const gBest=(seat,noise)=>isA()?aBest(seat):isB()?bBest(seat):bestMove(seat,noise);
+const gBest=seat=>{const l=S.lvl??1;return isA()?aBot(seat,l):isB()?bBot(seat,l):casinoBot(seat,l)};
 const gApply=(seat,m)=>isA()?aApply(seat,m):isB()?bApply(seat,m):applyMove(seat,m);
 const gNext=()=>isA()?aNext():isB()?bNext():startDeal();
 const humanSeats=()=>S.humans.map((h,i)=>h?i:-1).filter(i=>i>=0);
@@ -225,8 +232,86 @@ function turnBuzz(){
   wasMine=mine;
 }
 
+/* ---------- turn alerts: a notification when it's your move in an online game ---------- */
+const PUSHC=window.PUSH||{url:''};
+const pushCan=()=>!!(PUSHC.url&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window);
+const pushOn=()=>pushCan()&&cfg.alerts===true&&Notification.permission==='granted';
+let pushMsg='';
+const b64k=s=>{const p=(s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(p),c=>c.charCodeAt(0))};
+async function pushSubscribe(ask){
+  if(!pushCan()||!ON.db||!ON.db.savePush)return false;
+  if(ask){const p=await Notification.requestPermission();if(p!=='granted'){pushMsg=p==='denied'?'Notifications are blocked for Cartas. Allow them in your phone\'s settings, then try again.':'';return false}}
+  else if(Notification.permission!=='granted')return false;
+  const reg=await navigator.serviceWorker.ready;
+  const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64k(PUSHC.key)});
+  await ON.db.savePush(sub.toJSON());return true;
+}
+async function alertsSet(on){
+  pushMsg='';
+  try{
+    if(on){if(await pushSubscribe(true)){cfg.alerts=true;saveCfg()}}
+    else{cfg.alerts=false;saveCfg();if(ON.db&&ON.db.removePush)ON.db.removePush();const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}
+  }catch(e){pushMsg='Couldn\'t switch alerts on. Check the internet and try again.'}
+  render();
+}
+function alertsPanel(){
+  if(!PUSHC.url)return '';
+  let body;
+  if(!pushCan())body=isIOS()&&!isStandalone()?'On iPhone, add Cartas to your home screen first (Share, then Add to Home Screen), then open it from there.':'This phone can\'t show alerts from web apps.';
+  else body=pushOn()?'Your phone will ping you when it\'s your move in an online game, even with the app closed.':'Get a ping when it\'s your move in an online game, even with the app closed. Play a game over a whole day.';
+  return `<div class="panel"><h3>Turn alerts</h3>${pushCan()?`<div class="seg"><button data-act="alerts" data-v="1" aria-pressed="${pushOn()}">On</button><button data-act="alerts" data-v="0" aria-pressed="${!pushOn()}">Off</button></div>`:''}
+    <p class="note">${body}</p>${pushMsg?`<p class="note warn">${esc(pushMsg)}</p>`:''}</div>`;
+}
+let lastPoke={k:'',at:0};
+async function notifyTurn(){
+  try{
+    if(!PUSHC.url||!online||!S||!ON.data||S.phase!=='play')return;
+    const t=S.turn;if(!S.humans[t]||t===ON.seat||ON.here.has(t))return;
+    const u=(ON.data.seats[t]||{}).uid;if(!u)return;
+    const k=ON.data.code+':'+t;if(lastPoke.k===k&&Date.now()-lastPoke.at<120000)return;
+    lastPoke={k,at:Date.now()};
+    const p=await ON.db.getPush(u);if(!p||!p.sub)return;
+    await fetch(PUSHC.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:JSON.parse(p.sub).endpoint})});
+  }catch(e){}
+}
+
+/* ---------- family stats: Jono's view of how the app gets used ---------- */
+let statsData=null;
+function loadStats(){
+  if(!ON.db||!ON.db.listRecent){statsData={err:1};return}
+  statsData={loading:1};
+  Promise.all([ON.db.listResults(),ON.db.listRecent('starts','at'),ON.db.listRecent('sessions','start')])
+    .then(([res,starts,sess])=>{statsData={res:res.filter(Boolean),starts,sess};if(sheet==='stats')render()})
+    .catch(()=>{statsData={err:1};if(sheet==='stats')render()});
+}
+function statsSheetHTML(){
+  if(statsData===null)loadStats();
+  const wrap=b=>`<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>Family stats</h2>${b}<div class="row"><button class="btn" data-act="statsReload">Refresh</button><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
+  if(statsData.err)return wrap(`<p class="note">Couldn't load the numbers. Check the internet connection and that the latest Firebase rules are published.</p>`);
+  if(statsData.loading)return wrap(`<p class="note">Counting…</p>`);
+  const {res,starts,sess}=statsData,now=Date.now(),D=864e5,wk=now-7*D,mo=now-30*D;
+  const done=new Set(res.map(r=>r.gid));
+  const mins=a=>Math.round(a.reduce((x,o)=>x+Math.max(0,(o.end||0)-(o.start||0)),0)/60000);
+  const hm=m=>m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`;
+  const s7=sess.filter(o=>o.start>=wk),p7=new Set(s7.map(o=>o.pid)).size;
+  const tile=(n,l)=>`<div class="stile"><b>${n}</b><span>${l}</span></div>`;
+  const week=`<div class="panel"><h3>Last 7 days</h3><div class="stiles">${tile(p7,p7===1?'player':'players')}${tile(s7.length,'visits')}${tile(hm(mins(s7)),'in the app')}${tile(res.filter(r=>r.at>=wk).length,'games finished')}</div></div>`;
+  const rows=Object.keys(GNAME).map(g=>{
+    const st=starts.filter(o=>(o.game||'casino')===g&&o.humans>0),fin=st.filter(o=>done.has(o.id)).length;
+    const rs=res.filter(r=>(r.game||'casino')===g),ln=rs.filter(r=>r.mins!=null).map(r=>r.mins).sort((a,b)=>a-b);
+    const med=ln.length?ln[Math.floor(ln.length/2)]:null;
+    return `<tr><th>${GNAME[g]}</th><td>${st.length}</td><td>${st.length?Math.round(100*fin/st.length)+'%':'·'}</td><td>${med==null?'·':med+'m'}</td><td>${rs.filter(r=>r.online).length}</td></tr>`}).join('');
+  const games=`<div class="panel"><h3>Games</h3><table class="stab"><tr><th></th><td>Started</td><td>Finished</td><td>Usual length</td><td>Online</td></tr>${rows}</table>
+    <p class="note">Finished under about 60% usually means people get bored or confused partway.</p></div>`;
+  const by={};sess.filter(o=>o.start>=mo).forEach(o=>{const k=o.pid||o.name;const b=by[k]||(by[k]={name:o.name,n:0,m:0,last:0});b.n++;b.m+=Math.max(0,(o.end-o.start)/60000);if(o.start>b.last){b.last=o.start;b.name=o.name}});
+  const ppl=Object.values(by).sort((a,b)=>b.m-a.m);
+  const who=`<div class="panel"><h3>Who plays most (30 days)</h3>${ppl.length?`<div class="rlist">${ppl.map(b=>`<div class="rrow"><span>${esc(b.name||'Someone')}</span><small>${hm(Math.round(b.m))} · ${b.n} visit${b.n>1?'s':''} · last ${ago(b.last)}</small></div>`).join('')}</div>`:'<p class="note">No visits yet.</p>'}</div>`;
+  return wrap(week+games+who+`<p class="note">Counts games with at least one person playing. Only you can see this.</p>`);
+}
+
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [19,['Choose how good the bots are: Easy, Normal or Hard. Find it in Table & rules.','Hard bots count cards. Good luck!','Hints got smarter too.']],
   [18,['This card! It shows what changed after each update.','Find every update any time: ? then What\'s new.']],
   [17,['New game for the kids: Arrisca. Flip cards, push your luck, don\'t bust!','Throw an emoji: tap 😀 on the table. Online, everyone sees it fly.','Casino tells you when it\'s the last hand, so you can plan your last pick up.','Your phone buzzes when it\'s your turn (Android). Switch it off in Settings.','Tell Jono what you think: ? then Send feedback.']],
   [16,['Tidier tables: names, scores and the Bisca trump are easier to see on every look.']],
@@ -486,6 +571,7 @@ function render(){
   if(sheet==='table'&&screen==='setup'&&prof)h+=tableSheetHTML();
   if(sheet==='settings'&&screen==='setup'&&prof)h+=settingsSheetHTML();
   if(sheet==='feedback'&&prof)h+=feedbackSheetHTML();
+  if(sheet==='stats'&&prof)h+=statsSheetHTML();
   if(prof&&(sheet==='news'||(screen==='setup'&&!sheet&&!showRules&&!showSkins&&newsDue())))h+=newsHTML();
   if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${({bisca:BRULES,arrisca:ARULES})[S?(S.game||'casino'):cfg.game]||RULES}<div class="row"><button class="btn" data-act="tipsReset">${tipsSeen.length?'Show the tips again':'Tips are on'}</button><button class="btn" data-act="feedback">Send feedback</button><button class="btn" data-act="news">What's new</button><button class="btn primary" data-act="closeRules">Got it</button></div><p class="note" style="text-align:center">Cartas version ${APPV}</p></div></div>`;
   recordResult();
@@ -603,7 +689,7 @@ function lineupHTML(){
       ${i?`<button class="chip" data-act="human" data-i="${i}" data-v="${st.human?0:1}" aria-label="Make ${esc(st.name)} a ${st.human?'bot':'person'}">${st.human?'Person':'Bot'}</button>`:''}</li>`}).join('')}</ul>`;
 }
 function rulesLine(){
-  const h=hintCap(),ht=h===0?'no hints':h<0?'unlimited hints':`${h} hints`;
+  const h=hintCap(),ht=(h===0?'no hints':h<0?'unlimited hints':`${h} hints`)+(botLvl()===1?'':botLvl()===0?' · easy bots':' · hard bots');
   if(cfg.game==='arrisca'){const o=aOpts(),n=cfg.mode==='online'?cfg.on.n:o.n;return [`${n} players`,`first to ${o.target}`,ht].join(' · ')}
   if(cfg.game==='bisca'){const o=bOpts(),n=cfg.mode==='online'?cfg.on.n:o.n;
     return [n===4?'2 teams':'1 on 1',n===2?`${o.hs} cards`:'3 cards',o.swap2?'2 swaps trump':'no swapping',o.follow?'follow suit at the end':null,`first to ${o.matchTo}`,ht].filter(Boolean).join(' · ')}
@@ -625,15 +711,17 @@ function tableSheetHTML(){
   const arr=cfg.game==='arrisca';
   const teams=!bis&&!arr&&local?`<div class="panel"><h3>Teams</h3><div class="seg"><button data-act="teams" data-v="1" aria-pressed="${cfg.teams}">Two teams</button><button data-act="teams" data-v="0" aria-pressed="${!cfg.teams}">Every player for themselves</button></div></div>`:'';
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>${GNAME[cfg.game]} table</h2>
-    ${teams}${arr?aSetupPanel():bis?bSetupPanel():rulesPanel()}${hintsPanel()}${seats}
+    ${teams}${arr?aSetupPanel():bis?bSetupPanel():rulesPanel()}${hintsPanel()}${botsPanel()}${seats}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
 }
 function settingsSheetHTML(){
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
     <div class="profilehead">${av(prof.name,'lg')}<div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won on this phone</p></div></div>
     <div class="panel"><h3>Look</h3>${skinButtons()}</div>
+    ${alertsPanel()}
     <div class="panel"><h3>Buzz on your turn</h3><div class="seg"><button data-act="buzz" data-v="1" aria-pressed="${cfg.buzz!==false}">On</button><button data-act="buzz" data-v="0" aria-pressed="${cfg.buzz===false}">Off</button></div>
       <p class="note">${canBuzz()?'A quick buzz when it becomes your turn, in every game.':'This phone doesn\'t allow it. iPhones never let web apps vibrate; Android phones do.'}</p></div>
+    ${isOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
     <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs, house rules, ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
     ${statsPanel()}${installPanel()}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
@@ -900,6 +988,7 @@ async function initOnline(){
     const fb=await window.fbReady;
     if(!fb){ON.unavailable=true;softRender();return}
     ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;shareSkin();flushResults();flushFeedback();sessionPing();
+    if(cfg.alerts)pushSubscribe(false).catch(()=>{});
     if(prof)saveProf();
     softRender();loadMine();
   }catch(e){ON.unavailable=true;softRender()}
@@ -915,15 +1004,15 @@ function startIfFull(d){
   if(d.state||!d.seats.every(x=>x.bot||x.uid))return;
   if(d.game==='arrisca'){
     const a=d.settings.arrisca||{};
-    aNew({n:d.n,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot),target:a.target||200});stamp(d.settings.hints??-1);
+    aNew({n:d.n,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot),target:a.target||200});stamp(d.settings.hints??-1,d.settings.bots??1);
     d.state=clean(S);d.status='playing';S=null;return;
   }
   if(d.game==='bisca'){
     const b=d.settings.bisca||{};
-    bNew({n:d.n,teams:d.n===4,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot),hs:d.n===2?b.hs:3,swap2:b.swap2,follow:b.follow,matchTo:b.matchTo});stamp(d.settings.hints??-1);
+    bNew({n:d.n,teams:d.n===4,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot),hs:d.n===2?b.hs:3,swap2:b.swap2,follow:b.follow,matchTo:b.matchTo});stamp(d.settings.hints??-1,d.settings.bots??1);
     d.state=clean(S);d.status='playing';S=null;return;
   }
-  newGame({n:d.n,teams:d.n===4,sweeps:d.settings.sweeps,target:d.settings.target,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot)});stamp(d.settings.hints??-1);
+  newGame({n:d.n,teams:d.n===4,sweeps:d.settings.sweeps,target:d.settings.target,names:d.seats.map((x,i)=>x.name||'Player '+(i+1)),humans:d.seats.map(x=>!x.bot)});stamp(d.settings.hints??-1,d.settings.bots??1);
   d.state=clean(S);d.status='playing';S=null;
 }
 async function createOnline(){
@@ -935,7 +1024,7 @@ async function createOnline(){
     const n=cfg.on.n;
     const seats=n===2?[{uid:ON.uid,name:nick,pid:prof.pid,bot:false},{uid:null,name:'',bot:false}]
       :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,pid:prof.pid,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false}:{uid:null,name:BOTS[i-1],bot:true});
-    const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),arrisca:aOpts(),hints:hintCap()}};
+    const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),arrisca:aOpts(),hints:hintCap(),bots:botLvl()}};
     startIfFull(d);
     await ref.set(clean(d));ON.db.track(code);
     attach(ref);
@@ -965,6 +1054,7 @@ async function joinOnline(raw,seatChoice){
     if(!res.committed){ON.msg=fail==='taken'?'Someone just took that seat. Try again.':'Couldn\'t join. Try again.';ON.pick=null;render();return}
     ON.db.track(code);
     ON.pick=null;S=null;attach(ref);
+    if(res.data&&res.data.state)setTimeout(notifyTurn,4000);
   }catch(e){ON.msg=errMsg(e);ON.pick=null;render()}
 }
 function detach(){
@@ -1018,6 +1108,7 @@ async function pushState(){
   try{
     const res=await ON.ref.transact(cur=>((cur.rev||0)===base?clean(next):undefined));
     if(!res.committed&&res.data){ON.data=null;ON.busy=false;applyDoc({exists:true,data:()=>res.data});return}
+    else notifyTurn();
   }catch(e){ON.msg=errMsg(e);ON.stale=true}
   ON.busy=false;render();botCheck();
 }
@@ -1153,11 +1244,15 @@ app.addEventListener('click',e=>{
     case 'build':{const p=S.hands[v].find(c=>c.id===sel.card);const V=+t.dataset.v;const o=buildOptions(p,sel.items.map(id=>S.table.find(x=>x.id===id)),S.hands[v]).find(x=>x.V===V);humanMove({type:'build',card:p,items:[...sel.items],V,multiple:o.multiple});return}
     case 'drop':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'trail',card:p,items:[]});return}
     case 'hints':cfg.hints=+t.dataset.v;saveCfg();break;
+    case 'stats':sheet='stats';statsData=null;break;
+    case 'statsReload':statsData=null;break;
+    case 'alerts':alertsSet(t.dataset.v==='1');return;
+    case 'bots':cfg.bots=+t.dataset.v;saveCfg();break;
     case 'hint':if(!S||S.hintCap===0||hintsLeft(v)<=0)return;
       if(S.hintCap>0){S.hintsUsed=S.hintsUsed||Array(S.n).fill(0);S.hintsUsed[v]++}
       if(isA()){sel={card:null,items:[]};hintNote=aHintText(v);break}
-      if(isB()){const m=bBest(v);if(m.type==='swap'){sel={card:null,items:[]};hintNote=`Hint: swap your 2 for the ${lbl(S.trump)}.`}else{sel={card:m.card.id,items:[]};hintNote=`Hint: play the ${lbl(m.card)}.`}break}
-    {const m=bestMove(v,0);sel={card:m.card.id,items:[...m.items]};
+      if(isB()){const m=bBot(v,2);if(m.type==='swap'){sel={card:null,items:[]};hintNote=`Hint: swap your 2 for the ${lbl(S.trump)}.`}else{sel={card:m.card.id,items:[]};hintNote=`Hint: play the ${lbl(m.card)}.`}break}
+    {const m=casinoBot(v,2);sel={card:m.card.id,items:[...m.items]};
       hintNote=m.type==='capture'?`Hint: take with ${lbl(m.card)}.`:m.type==='build'?`Hint: build ${m.V} with ${lbl(m.card)}.`:`Hint: drop ${lbl(m.card)}.`;break}
     case 'clear':resetSel();break;
     case 'next':if(S.phase!=='dealEnd')return;gNext();resetSel();render();if(online)pushState();else tick();return;

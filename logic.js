@@ -194,3 +194,44 @@ function endDeal(){
   S.result={rows,totals,winner};
   S.phase=winner>=0?'over':'dealEnd';
 }
+
+/* ---------- bot levels: 0 easy, 1 normal, 2 hard ---------- */
+// What the next player could take off the table we leave, weighted by how likely they hold each rank.
+function cExposure(seat,m){
+  let T=S.table.filter(t=>!m.items.includes(t.id));
+  const used=m.items.map(id=>S.table.find(t=>t.id===id));
+  if(m.type==='capture'){}
+  else if(m.type==='build')T=[...T,{type:'build',id:'x',cards:[...used.flatMap(itemCards),m.card],value:m.V,owner:seat}];
+  else T=[...T,{type:'card',id:m.card.id,card:m.card}];
+  if(!T.length||T.length>10)return 0;
+  const known=new Set([...S.hands[seat],...T.flatMap(itemCards),...Object.values(S.piles).flat()].map(c=>c.id));
+  known.delete(m.card.id);if(m.type!=='capture')known.add(m.card.id);
+  const cnt={};let U=0;
+  for(const s of 'SHDC')for(let r=1;r<=13;r++)if(!known.has(s+r)){cnt[r]=(cnt[r]||0)+1;U++}
+  if(!U)return 0;
+  const nx=(seat+1)%S.n,h=Math.max(1,S.hands[nx].length-(nx===seat?1:0));
+  const gains=[];
+  for(const r in cnt){
+    const p={r:+r,s:'X',id:'X'+r};let best=0;
+    for(let mask=1;mask<(1<<T.length);mask++){
+      const sel=[];for(let i=0;i<T.length;i++)if(mask&(1<<i))sel.push(T[i]);
+      if(!checkCapture(p,sel))continue;
+      const cards=sel.flatMap(itemCards);
+      let g=10+cards.length+cards.reduce((a,c)=>a+pts(c),0)*1.5;
+      if(sel.length===T.length)g+=S.sweepsOn?7:2;
+      if(sel.some(it=>it.type==='build'&&it.owner===seat))g+=4;
+      best=Math.max(best,g);
+    }
+    if(best>0)gains.push([best,1-Math.pow(1-cnt[r]/U,h)]);
+  }
+  gains.sort((a,b)=>b[0]-a[0]);
+  let e=0,miss=1;for(const [g,p] of gains){e+=g*p*miss;miss*=1-p}
+  return e;
+}
+function casinoBot(seat,lvl){
+  if(lvl===0){const L=legalMoves(seat);if(L.length&&Math.random()<.45)return L[Math.floor(Math.random()*L.length)];return bestMove(seat,5)}
+  if(lvl!==2)return bestMove(seat);
+  let best=null,bs=-1e9;
+  for(const m of legalMoves(seat)){const s=scoreMove(seat,m)-.8*cExposure(seat,m);if(s>bs){bs=s;best=m}}
+  return best||{type:'trail',card:S.hands[seat][0],items:[]};
+}

@@ -147,7 +147,7 @@ function aGain(s){
   if(aUniq(r)===6)g+=15*safe.filter(c=>c.k==='n').length/safe.length;
   return g;
 }
-function aBest(s){
+function aBest(s,k=1){
   if(S.need==='target'&&S.choice&&S.choice.seat===s)return {type:'target',to:aPick(s)};
   const r=S.rows[s],pts=aPts(r);
   if(aHasSC(r))return {type:'hit'};
@@ -155,7 +155,7 @@ function aBest(s){
   if(S.scores[s]+pts>=S.target&&S.scores[s]+pts>theirs)return {type:'stay'};
   const p=aRisk(s);
   const nerve=theirs-S.scores[s]>60?1.35:theirs>=S.target-30?1.5:1;
-  return (1-p)*aGain(s)*nerve>p*pts?{type:'hit'}:{type:'stay'};
+  return (1-p)*aGain(s)*nerve*k>p*pts?{type:'hit'}:{type:'stay'};
 }
 function aPick(s){
   const {card:c,opts}=S.choice,o=opts.filter(i=>i!==s),U=i=>S.scores[i];
@@ -168,4 +168,14 @@ function aPick(s){
     return max(o,i=>U(i)-2*aPts(S.rows[i]));
   }
   return max(o,i=>aRisk(i)*(aPts(S.rows[i])+8)+U(i)*.03-(aHasSC(S.rows[i])?6:0));
+}
+
+/* ---------- bot levels: 0 easy, 1 normal, 2 hard ---------- */
+function aBot(s,lvl,k){
+  if(lvl===0){
+    if(S.need==='target'&&S.choice&&S.choice.seat===s){const o=S.choice.opts.filter(i=>i!==s);return {type:'target',to:(o.length?o:S.choice.opts)[Math.floor(Math.random()*(o.length||S.choice.opts.length))]}}
+    if(aHasSC(S.rows[s]))return {type:'hit'};
+    return aPts(S.rows[s])<12+Math.random()*12?{type:'hit'}:{type:'stay'};
+  }
+  return aBest(s,lvl===2?(k||1):1);
 }
