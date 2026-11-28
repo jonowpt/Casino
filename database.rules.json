@@ -38,6 +38,22 @@
         ".validate": "newData.hasChildren(['name', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 12 && newData.child('at').isNumber()"
       }
     },
+    "sessions": {
+      ".read": "auth != null",
+      ".indexOn": ["start"],
+      "$sid": {
+        ".write": "auth != null && $sid.matches(/^s[a-z0-9]{6,30}$/)",
+        ".validate": "newData.hasChildren(['pid', 'start', 'end']) && newData.child('start').isNumber() && newData.child('end').isNumber()"
+      }
+    },
+    "starts": {
+      ".read": "auth != null",
+      ".indexOn": ["at"],
+      "$gid": {
+        ".write": "auth != null && !data.exists() && $gid.matches(/^[a-z0-9]{3,16}$/)",
+        ".validate": "newData.hasChildren(['at', 'game']) && newData.child('at').isNumber()"
+      }
+    },
     "users": {
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" }
     }

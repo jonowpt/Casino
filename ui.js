@@ -64,7 +64,7 @@ function setName(n,pid){
   cfg.nick=n;cfg.seats[0].name=n;saveCfg();saveProf();keepStorage();return true;
 }
 const hintCap=()=>typeof cfg.hints==='number'?cfg.hints:3; // 0 off, -1 unlimited, else per player per game
-const stamp=(cap=hintCap())=>{S.gid=Math.random().toString(36).slice(2,10);S.startedAt=Date.now();S.hintCap=cap;S.hintsUsed=Array(S.n).fill(0)};
+const stamp=(cap=hintCap())=>{S.gid=Math.random().toString(36).slice(2,10);S.startedAt=Date.now();logStart();S.hintCap=cap;S.hintsUsed=Array(S.n).fill(0)};
 const hintsLeft=v=>{const c=S.hintCap;if(c===undefined||c<0)return Infinity;return Math.max(0,c-((S.hintsUsed||[])[v]||0))};
 function hintBtn(v,myTurn){
   if(S.hintCap===0)return '';
@@ -206,6 +206,23 @@ const RULES=`
 <p>Tap a card in your hand, tap the table cards you want, then press Take or Build. Hint picks a move for you, if hints are on./p>`;
 
 /* ---------- render ---------- */
+/* ---------- usage tracking (for a dashboard later) ---------- */
+// A session runs from opening the app to putting it away; a gap of 30+ minutes starts a new one.
+let sess=null;
+function sessionPing(){
+  if(!prof||!ON.db||!ON.db.logSession)return;
+  const now=Date.now();
+  if(!sess||now-sess.end>30*60000)sess={sid:'s'+Math.random().toString(36).slice(2,12)+now.toString(36),start:now,end:now};
+  sess.end=now;
+  ON.db.logSession(sess.sid,{pid:prof.pid,name:prof.name,start:sess.start,end:sess.end,skin,app:isStandalone(),screen:screen==='game'&&S?(isB()?'bisca':'casino'):'menu'});
+}
+setInterval(()=>{if(!document.hidden)sessionPing()},60000);
+document.addEventListener('visibilitychange',()=>sessionPing());
+function logStart(){
+  if(!prof||!S||!ON.db||!ON.db.logStart)return;
+  ON.db.logStart(S.gid,{at:Date.now(),game:isB()?'bisca':'casino',pid:prof.pid,n:S.n,humans:S.humans.filter(Boolean).length,online:!!online});
+}
+
 /* ---------- family leaderboard ---------- */
 // Every finished game is saved once (by game id) to results/{gid}. Online, every phone tries; the first write wins.
 // Players are matched by name, so the family should keep using the same names. Bots are recorded but never ranked.
@@ -780,7 +797,7 @@ async function initOnline(){
   try{
     const fb=await window.fbReady;
     if(!fb){ON.unavailable=true;softRender();return}
-    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;shareSkin();flushResults();
+    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;shareSkin();flushResults();sessionPing();
     if(prof)saveProf();
     softRender();loadMine();
   }catch(e){ON.unavailable=true;softRender()}

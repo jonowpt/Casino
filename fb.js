@@ -103,7 +103,15 @@ async function boot() {
     return s.val() || {};
   }
 
-  return { uid, doc, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames };
+  // Usage, for a dashboard later: app sessions (open to close) and every game started (finished or not).
+  async function logSession(sid, o) {
+    try { await D.set(D.ref(db, `sessions/${sid}`), o); } catch (e) {}
+  }
+  async function logStart(gid, o) {
+    try { await D.set(D.ref(db, `starts/${gid}`), o); } catch (e) {}
+  }
+
+  return { uid, doc, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });
