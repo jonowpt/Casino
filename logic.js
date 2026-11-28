@@ -19,7 +19,7 @@ function addLog(m){S.log.push(m);if(S.log.length>3)S.log.shift()}
 
 // o: {n, teams, sweeps, target, names, humans}
 function newGame(o){
-  S={n:o.n,teams:o.n===4&&!!o.teams,sweepsOn:!!o.sweeps,target:o.target,names:o.names.slice(),humans:o.humans.slice(),
+  S={game:"casino",n:o.n,teams:o.n===4&&!!o.teams,sweepsOn:!!o.sweeps,target:o.target,names:o.names.slice(),humans:o.humans.slice(),
     scores:{},dealer:Math.floor(Math.random()*o.n),dealNo:0,phase:'play',log:[],revealed:-1,uid:1};
   units().forEach(u=>S.scores[u]=0);
   startDeal();

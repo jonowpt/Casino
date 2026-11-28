@@ -54,6 +54,23 @@
         ".validate": "newData.hasChildren(['at', 'game']) && newData.child('at').isNumber()"
       }
     },
+    "react": {
+      "$code": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && $code.matches(/^[A-Z]{4}$/)",
+          ".validate": "newData.hasChildren(['e', 'at', 'seat']) && newData.child('e').isString() && newData.child('e').val().length <= 8 && newData.child('at').isNumber() && newData.child('seat').isNumber()"
+        }
+      }
+    },
+    "feedback": {
+      ".read": "auth != null",
+      ".indexOn": ["at"],
+      "$id": {
+        ".write": "auth != null && !data.exists() && $id.matches(/^f[a-z0-9]{6,30}$/)",
+        ".validate": "newData.hasChildren(['at', 'text']) && newData.child('at').isNumber() && newData.child('text').isString() && newData.child('text').val().length <= 1000"
+      }
+    },
     "users": {
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" }
     }

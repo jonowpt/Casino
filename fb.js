@@ -54,7 +54,7 @@ async function boot() {
   }
 
   // Presence: which seats have the game open right now. Cleared by the server when a phone drops off.
-  function channel(code, onSeats) {
+  function channel(code, onSeats, onReact) {
     const mine = D.ref(db, `presence/${code}/${uid}`);
     let seat = -1, alive = true;
     const write = () => { if (alive && seat >= 0) { D.onDisconnect(mine).remove(); D.set(mine, seat).catch(() => {}); } };
@@ -62,11 +62,22 @@ async function boot() {
     const offHere = D.onValue(D.ref(db, `presence/${code}`), s => {
       onSeats(Object.entries(s.val() || {}).filter(([u]) => u !== uid).map(([, v]) => v));
     });
+    // Emoji reactions: one slot per phone, overwritten on each throw. The first snapshot is history, so it's skipped.
+    const last = {}; let first = true;
+    const offReact = onReact ? D.onValue(D.ref(db, `react/${code}`), s => {
+      for (const [u, v] of Object.entries(s.val() || {})) {
+        if (u === uid || !v) continue;
+        const fresh = !first && last[u] !== v.at; last[u] = v.at;
+        if (fresh) onReact(v);
+      }
+      first = false;
+    }, () => {}) : () => {};
     return {
+      react: async o => { try { await D.set(D.ref(db, `react/${code}/${uid}`), o); } catch (e) {} },
       presence: async p => { if (p.seat === seat) return; seat = p.seat; write(); },
       emit: async () => {},
       connected: () => true,
-      leave: async () => { alive = false; offConn(); offHere(); await D.remove(mine).catch(() => {}); },
+      leave: async () => { alive = false; offConn(); offHere(); offReact(); await D.remove(mine).catch(() => {}); },
     };
   }
 
@@ -80,6 +91,13 @@ async function boot() {
   }
   async function skinTally() {
     const s = await D.get(D.ref(db, 'skins'));
+    return Object.values(s.val() || {});
+  }
+
+  // Feedback from the family, written once per note. Jono reads them in the app or the Firebase console.
+  async function sendFeedback(id, o) { await D.set(D.ref(db, `feedback/${id}`), o); }
+  async function listFeedback() {
+    const s = await D.get(D.query(D.ref(db, 'feedback'), D.orderByChild('at'), D.limitToLast(100)));
     return Object.values(s.val() || {});
   }
 
@@ -111,7 +129,7 @@ async function boot() {
     try { await D.set(D.ref(db, `starts/${gid}`), o); } catch (e) {}
   }
 
-  return { uid, doc, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart };
+  return { uid, doc, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });
