@@ -237,6 +237,8 @@ function turnBuzz(){
 const PUSHC=window.PUSH||{url:''};
 const pushCan=()=>!!(PUSHC.url&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window);
 const pushOn=()=>pushCan()&&cfg.alerts===true&&Notification.permission==='granted';
+// You switched alerts on, but the phone has since taken the permission back (reinstalling the app does this on Android).
+const pushLost=()=>pushCan()&&cfg.alerts===true&&Notification.permission!=='granted';
 let pushMsg='';
 const b64k=s=>{const p=(s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(p),c=>c.charCodeAt(0))};
 async function pushSubscribe(ask){
@@ -260,6 +262,7 @@ function alertsPanel(){
   let body;
   if(!pushCan())body=isIOS()&&!isStandalone()?'On iPhone, add Cartas to your home screen first (Share, then Add to Home Screen), then open it from there.':'This phone can\'t show alerts from web apps.';
   else body=pushOn()?'Your phone will ping you when it\'s your move in an online game, even with the app closed.':'Get a ping when it\'s your move in an online game, even with the app closed. Play a game over a whole day.';
+  if(pushLost())body='Your phone switched alerts off (this happens if you reinstall Cartas). Tap On to turn them back on.';
   return `<div class="panel"><h3>Turn alerts</h3>${pushCan()?`<div class="seg"><button data-act="alerts" data-v="1" aria-pressed="${pushOn()}">On</button><button data-act="alerts" data-v="0" aria-pressed="${!pushOn()}">Off</button></div>`:''}
     <p class="note">${body}</p>${pushMsg?`<p class="note warn">${esc(pushMsg)}</p>`:''}</div>`;
 }
@@ -404,6 +407,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [31,['If your phone switches Turn alerts off, Cartas tells you on the home screen. One tap turns them back on.']],
   [30,['Arrisca: when you turn up Freeze, Flip Three or a Second Chance, you see the card. Pick someone and it slams down on them!']],
   [28,['A home button (the little house) on every screen gets you back to the start.','Changed your mind? Cancel an invite, or cancel a game you started that nobody joined yet.']],
   [26,['Alerts now say what\'s going on: whose turn it is, or who invited you.','Settings is tidier. Change the look under Look.']],
@@ -483,7 +487,7 @@ function sessionPing(){
   const now=Date.now();
   if(!sess||now-sess.end>30*60000)sess={sid:'s'+Math.random().toString(36).slice(2,12)+now.toString(36),start:now,end:now};
   sess.end=now;
-  ON.db.logSession(sess.sid,{pid:prof.pid,name:prof.name,start:sess.start,end:sess.end,skin,app:isStandalone(),screen:screen==='game'&&S?(S.game||'casino'):'menu'});
+  ON.db.logSession(sess.sid,{pid:prof.pid,name:prof.name,start:sess.start,end:sess.end,skin,app:isStandalone(),alerts:!!cfg.alerts,perm:('Notification' in window)?Notification.permission:'none',screen:screen==='game'&&S?(S.game||'casino'):'menu'});
 }
 setInterval(()=>{if(!document.hidden)sessionPing()},60000);
 document.addEventListener('visibilitychange',()=>sessionPing());
@@ -743,6 +747,10 @@ function statsPanel(){
     ${renaming?`<div class="joinrow"><input class="txt" id="rename" value="${esc(prof.name)}" maxlength="12"><button class="btn primary" data-act="saveName">Save</button></div>`:''}</div>`;
 }
 // Home screen nudge to install, until it's installed or waved off (comes back after two weeks).
+function alertsLostHTML(){
+  if(!pushLost()||Notification.permission==='denied')return '';
+  return `<div class="instbar"><span><b>Turn alerts are off on this phone</b><small>Your phone switched them off. Turn them back on to get pinged for your turn and invites.</small></span><span class="tbbtns"><button class="tbgo" data-act="alerts" data-v="1">Turn on</button></span></div>`;
+}
 function installBannerHTML(){
   if(isStandalone())return '';
   try{if(Date.now()-(+localStorage.getItem('cartas-noinstall')||0)<14*864e5)return ''}catch(e){}
@@ -891,7 +899,7 @@ function setupHTML(){
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
-    ${turnBannerHTML()}${inviteBannerHTML()}${installBannerHTML()}
+    ${turnBannerHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
     <div class="decks three">${gameCardHTML('casino')}${gameCardHTML('bisca')}${gameCardHTML('arrisca')}</div>
     <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
     ${homeTab==='board'?boardHTML():body}
