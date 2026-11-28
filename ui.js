@@ -52,7 +52,7 @@ const hintsLeft=v=>{const c=S.hintCap;if(c===undefined||c<0)return Infinity;retu
 function hintBtn(v,myTurn){
   if(S.hintCap===0)return '';
   const left=hintsLeft(v);
-  return `<button class="btn ghost" data-act="hint" ${myTurn&&left>0?'':'disabled'}>Hint${left===Infinity?'':` (${left})`}</button>`;
+  return `<button class="act act-hint" data-act="hint" ${myTurn&&left>0?'':'disabled'}>${ICON.bulb}<span>Hint</span>${left===Infinity?'':`<em>${left}</em>`}</button>`;
 }
 function hintsPanel(){
   const h=hintCap(),b=(v,t)=>`<button data-act="hints" data-v="${v}" aria-pressed="${h===v}">${t}</button>`;
@@ -211,6 +211,15 @@ function rulesPanel(){
 const lookPanel=()=>`<div class="panel"><h3>Look</h3><div class="seatrow"><span class="pos"><b>${SKINS.find(k=>k.id===skin).name}</b>Just for this phone</span><button class="btn" data-act="skins">Change</button></div></div>`;
 const POS4=['You','Left','Partner','Right'];
 const GEAR=`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>`;
+const ICON={
+  look:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>`,
+  rules:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M9.2 9a2.9 2.9 0 1 1 4.3 2.5c-.9.5-1.5 1.1-1.5 2.1v.6"/><circle cx="12" cy="17.6" r="1.3" fill="currentColor"/></svg>`,
+  quit:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>`,
+  back:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>`,
+  bulb:`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z"/></svg>`};
+function menuHTML(){
+  return `<div class="menu"><button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button>${online?`<button class="ib" data-act="quit" aria-label="Back to menu">${ICON.back}</button>`:quitArm?`<button class="ib arm" data-act="quit">Quit?</button>`:`<button class="ib" data-act="quit" aria-label="Quit game">${ICON.quit}</button>`}</div>`;
+}
 const avColor=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return ['#b8432f','#2f6f8f','#6a8f2f','#8f5a2f','#7a3f8f','#2f8f6f','#8f2f52'][h%7]};
 const av=(n,cls='')=>`<span class="av ${cls}" style="background:${avColor(n||'?')}">${esc((n||'?').trim().charAt(0).toUpperCase())}</span>`;
 function wonTotal(){const st=prof.stats,b=st.bisca||blankStats();return ['solo','team','pass','online'].reduce((a,k)=>a+st[k].w+b[k].w,0)}
@@ -438,10 +447,10 @@ function gameHTML(){
     }
     const dis=myTurn?'':'disabled';
     acts=`<div class="actions">
-      ${(sel.card||sel.items.length)&&myTurn?`<button class="btn ghost" data-act="clear">Clear</button>`:hintBtn(v,myTurn)}
-      <button class="btn" data-act="drop" ${canDrop?'':'disabled'}>Drop</button>
-      ${builds.length?builds.map(o=>`<button class="btn primary" data-act="build" data-v="${o.V}">Build ${o.V}${o.multiple?' ×2':''}</button>`).join(''):`<button class="btn" disabled>Build</button>`}
-      <button class="btn primary" data-act="take" ${canTake?'':'disabled'}>Take</button>
+      ${(sel.card||sel.items.length)&&myTurn?`<button class="act act-hint" data-act="clear">${ICON.quit}<span>Clear</span></button>`:hintBtn(v,myTurn)}
+      <button class="act act-drop" data-act="drop" ${canDrop?'':'disabled'}><span>Drop</span></button>
+      ${builds.length?builds.map(o=>`<button class="act act-build" data-act="build" data-v="${o.V}"><span>Build ${o.V}${o.multiple?' ×2':''}</span></button>`).join(''):`<button class="act act-build" disabled><span>Build</span></button>`}
+      <button class="act act-take" data-act="take" ${canTake?'':'disabled'}><span>Take</span></button>
     </div>`;
     const k=hand.length;
     const handHTML=hand.map((c,i)=>{const off=i-(k-1)/2,isSel=sel.card===c.id;
@@ -454,7 +463,7 @@ function gameHTML(){
 
   const stale=online&&ON.stale?`<div class="say warn" style="flex:none;text-align:center">Can't reach the game. What you see may be out of date.</div>`:'';
   return `<div class="top">${scoreTabHTML()}
-    <div class="menu"><button class="btn small ghost" data-act="skins">Look</button><button class="btn small ghost" data-act="rules">Rules</button><button class="btn small ghost" data-act="quit">${online?'Back':(quitArm?'Sure?':'Quit')}</button></div></div>
+    ${menuHTML()}</div>
   ${stale}
   <div class="tabletop">
     <div class="cloth"></div><div class="lamp"></div>

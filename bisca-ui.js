@@ -127,8 +127,8 @@ function biscaHTML(){
     const can2=myTurn&&bCanSwap(v);
     acts=`<div class="actions">
       ${hintBtn(v,myTurn)}
-      ${can2?`<button class="btn" data-act="bswap">Swap 2 for ${lbl(S.trump)}</button>`:''}
-      <button class="btn primary" data-act="bplay" ${myTurn&&p&&ok.has(p.id)?'':'disabled'}>Play${p?' '+lbl(p):''}</button>
+      ${can2?`<button class="act act-build" data-act="bswap"><span>Swap 2 for ${lbl(S.trump)}</span></button>`:''}
+      <button class="act act-take" data-act="bplay" ${myTurn&&p&&ok.has(p.id)?'':'disabled'}><span>Play${p?' '+lbl(p):''}</span></button>
     </div>`;
     const k=hand.length;
     const handHTML=hand.map((c,i)=>{const off=i-(k-1)/2,isSel=sel.card===c.id,dim=myTurn&&!ok.has(c.id);
@@ -140,7 +140,7 @@ function biscaHTML(){
   if(!say)say=S.log.length?S.log[S.log.length-1]:'';
   const stale=online&&ON.stale?`<div class="say warn" style="flex:none;text-align:center">Can't reach the game. What you see may be out of date.</div>`:'';
   return `<div class="top">${bScoreTabHTML()}
-    <div class="menu"><button class="btn small ghost" data-act="skins">Look</button><button class="btn small ghost" data-act="rules">Rules</button><button class="btn small ghost" data-act="quit">${online?'Back':(quitArm?'Sure?':'Quit')}</button></div></div>
+    ${menuHTML()}</div>
   ${stale}
   <div class="tabletop">
     <div class="cloth"></div><div class="lamp"></div>

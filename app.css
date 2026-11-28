@@ -41,11 +41,14 @@ body{margin:0}
   --go:#4c8a4f; --go-ink:#fff; --gold:#e3ad3c; --sticky:#efd35a; --sticky-ink:#191919; --warn:#f0a48b;
   --f-body:'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --f-card:'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --take-a:#2f9a5a; --take-b:#16673a; --build-a:#e9b44c; --build-b:#b07a1c; --build-ink:#2a1a04; --drop-a:#5b5560; --drop-b:#3a353f; --act-ink:#fff;
+  --baize-a:#2e6e48; --baize-b:#163f28; --trim:rgba(227,184,92,.55);
   --page-solid:#1d222b; --hand-thin:.028em; --deal-a:#5c9a5f; --deal-b:#3d7441; --deal-ink:#fff;
   --tw:min(14.2vw, 7.4vh, 74px);
   --hw:min(20vw, 10.2vh, 96px);
 }
 :root[data-skin="light"]{
+  --drop-a:#8a8590; --drop-b:#625c68;
   --page-solid:#eef0f3; --hand-thin:.028em; --deal-a:#3f8f4a; --deal-b:#2c6c35; --deal-ink:#fff;
   color-scheme: light;
   --page-bg:
@@ -74,6 +77,7 @@ body{margin:0}
   --go:#2f7d3a; --warn:#a8402c;
 }
 :root[data-skin="dark"]{
+  --take-a:#3d86e6; --take-b:#2357a8; --build-a:#9aa7b8; --build-b:#6b7686; --build-ink:#0d1117; --baize-a:#3d7ad6; --baize-b:#22508f; --trim:rgba(160,190,255,.45);
   --page-solid:#0f1114; --hand-thin:0; --deal-a:#4a86e0; --deal-b:#2f63b5; --deal-ink:#fff;
   --page-bg:#0f1114;
   --shade-bg:none;
@@ -88,6 +92,7 @@ body{margin:0}
   --go:#3e7cd6; --gold:#6fa8ff; --sticky:#6fa8ff; --sticky-ink:#0b1730; --warn:#ff9c87;
 }
 :root[data-skin="classic"]{
+  --take-a:#2f9a5a; --take-b:#14552f; --baize-a:#2f7d4c; --baize-b:#123d22; --trim:rgba(216,178,90,.7);
   --page-solid:#3a0f14; --hand-thin:0; --deal-a:#3a8a57; --deal-b:#215f39; --deal-ink:#fff;
   --page-bg:
     linear-gradient(45deg, rgba(255,215,140,.05) 25%, transparent 25% 75%, rgba(255,215,140,.05) 75%) 0 0/34px 34px,
@@ -108,6 +113,7 @@ body{margin:0}
   --go:#2f7d4c; --gold:#d8b25a; --sticky:#d8b25a;
 }
 :root[data-skin="future"]{
+  --take-a:#18d6f2; --take-b:#0089a8; --build-a:#ff4fd8; --build-b:#a1148a; --build-ink:#fff; --drop-a:#1f2c48; --drop-b:#121b2e; --act-ink:#001318; --baize-a:#19d3ef; --baize-b:#0080a0; --trim:rgba(255,79,216,.6);
   --page-solid:#05070e; --hand-thin:0; --deal-a:#19d3ef; --deal-b:#0096b0; --deal-ink:#001318;
   --page-bg:
     linear-gradient(90deg, rgba(0,229,255,.07) 1px, transparent 1px) 0 0/32px 32px,
@@ -129,6 +135,7 @@ body{margin:0}
   --go:#00b8d4; --go-ink:#001318; --gold:#ff3fd2; --sticky:#00e5ff; --sticky-ink:#001318; --warn:#ff8fb1;
 }
 :root[data-skin="oldtime"]{
+  --take-a:#3e7a4e; --take-b:#1f4a2b; --build-a:#d6b15e; --build-b:#9a7426; --build-ink:#2a1a0e; --drop-a:#6b3a2a; --drop-b:#43211a; --baize-a:#3e6b46; --baize-b:#1d3a24; --trim:rgba(214,177,94,.7);
   --page-solid:#2b1a10; --hand-thin:0; --deal-a:#a07a2c; --deal-b:#73541a; --deal-ink:#fff8e6;
   --page-bg:
     radial-gradient(circle at 50% 50%, rgba(214,170,90,.08) 0 12%, transparent 13%) 0 0/40px 40px,
@@ -505,3 +512,43 @@ html{box-sizing:border-box}
 .scoretab small,.seat .meta,.seat .cnt{-webkit-text-stroke:0}
 .sheet .seatrow .seg{flex-wrap:nowrap}
 input.txt{box-sizing:border-box}
+
+/* ---------- Premium controls ---------- */
+.deal{color:#f6efd9;background:
+  repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px),
+  linear-gradient(180deg, var(--baize-a), var(--baize-b));
+  box-shadow:inset 0 0 0 1px var(--trim), inset 0 1px 0 rgba(255,255,255,.22), inset 0 -3px 0 rgba(0,0,0,.25), 0 10px 24px rgba(0,0,0,.45);
+  text-transform:uppercase;letter-spacing:.08em;font-size:15px;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+:root[data-skin="future"] .deal{color:#001318;text-shadow:none}
+
+/* in-game top bar: round glass icon buttons */
+.menu{gap:8px}
+.ib{display:grid;place-items:center;min-width:38px;height:38px;border-radius:999px;color:var(--text);
+  background:color-mix(in srgb, var(--panel) 72%, transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), inset 0 1px 0 rgba(255,255,255,.08), 0 4px 10px rgba(0,0,0,.35)}
+.ib:active{transform:scale(.94)}
+.ib.arm{padding:0 14px;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(180deg,#c9443a,#8f241d);box-shadow:inset 0 1px 0 rgba(255,255,255,.25), 0 4px 10px rgba(0,0,0,.4)}
+
+/* dock as a rail */
+.dock{background:linear-gradient(180deg, color-mix(in srgb, var(--panel) 92%, #000 8%), color-mix(in srgb, var(--panel) 80%, #000 20%));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent), 0 8px 22px rgba(0,0,0,.45);border-radius:18px;padding:10px}
+
+/* action buttons: chunky, bevelled, colour-coded like a card room */
+.actions{gap:8px;flex-wrap:nowrap}
+.act{flex:1 1 0;min-width:0;height:50px;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:6px;
+  font-weight:800;font-size:14.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--act-ink);position:relative;
+  text-shadow:0 1px 0 rgba(0,0,0,.35);transition:transform .08s, filter .15s;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28), inset 0 -3px 0 rgba(0,0,0,.28), 0 6px 14px rgba(0,0,0,.4)}
+.act span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.act:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2), inset 0 -1px 0 rgba(0,0,0,.28), 0 3px 8px rgba(0,0,0,.4)}
+.act-take{flex-grow:1.5;background:linear-gradient(180deg, var(--take-a), var(--take-b))}
+.act-build{background:linear-gradient(180deg, var(--build-a), var(--build-b));color:var(--build-ink);text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.act-drop{background:linear-gradient(180deg, var(--drop-a), var(--drop-b))}
+.act-hint{flex:0 0 auto;padding:0 14px;color:var(--text);text-shadow:none;letter-spacing:.04em;font-size:13px;
+  background:color-mix(in srgb, var(--text) 6%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent)}
+.act-hint em{font-style:normal;display:grid;place-items:center;min-width:18px;height:18px;border-radius:9px;font-size:11px;letter-spacing:0;
+  background:var(--gold);color:#1a1206}
+.act:disabled{filter:saturate(.25) brightness(.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(255,255,255,.04);text-shadow:none;cursor:default}
+.act-hint:disabled{filter:none;opacity:.45}
+.actions .act-build:not(:disabled)+.act-build{flex-grow:1}
+.act:disabled{filter:saturate(.2);opacity:.5}
