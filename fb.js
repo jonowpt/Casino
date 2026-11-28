@@ -143,11 +143,12 @@ async function boot() {
   // Invites: invites/{pid}/{code} = {from, fpid, game, at}. The invited person sees them on their home screen.
   async function sendInvite(pid, code, o) { await D.set(D.ref(db, `invites/${pid}/${code}`), o); }
   async function myInvites(pid) { const s = await D.get(D.ref(db, `invites/${pid}`)); return s.val() || {}; }
+  function watchInvites(pid, cb) { return D.onValue(D.ref(db, `invites/${pid}`), () => cb(), () => {}); }
   async function dropInvite(pid, code) { try { await D.remove(D.ref(db, `invites/${pid}/${code}`)); } catch (e) {} }
   async function removePush() { try { await D.remove(D.ref(db, `push/${uid}`)); } catch (e) {} }
   async function getPush(u) { const s = await D.get(D.ref(db, `push/${u}`)); return s.val(); }
 
-  return { uid, doc, listRecent, savePush, removePush, getPush, pushFor, sendInvite, myInvites, dropInvite, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
+  return { uid, doc, listRecent, savePush, removePush, getPush, pushFor, sendInvite, myInvites, dropInvite, watchInvites, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });

@@ -278,8 +278,14 @@ async function notifyTurn(){
 
 /* ---------- invites: ask a family member to your online game; their phone pings if alerts are on ---------- */
 ON.invites=[];ON.invited={};
+// Live: an invite shows up on the home screen the moment it's sent, no need to reopen the app.
+let invWatch=null;
+function watchInvites(){
+  if(!ON.ready||!prof||!ON.db.watchInvites||invWatch===prof.pid)return;
+  invWatch=prof.pid;try{ON.db.watchInvites(prof.pid,()=>loadInvites())}catch(e){invWatch=null}
+}
 async function loadInvites(){
-  if(!ON.ready||!prof||!ON.db.myInvites)return;
+  if(!ON.ready||!prof||!ON.db.myInvites)return;watchInvites();
   try{
     const all=await ON.db.myInvites(prof.pid),keep=[];
     await Promise.all(Object.entries(all).map(async([code,v])=>{
@@ -302,7 +308,7 @@ function invitePanelHTML(d){
   const P=familyPeople().filter(p=>p.pid!==prof.pid&&!seated.has(p.pid)).sort((a,b)=>b.c-a.c||b.at-a.at).slice(0,10);
   if(!P.length)return '';
   const st=ON.invited[d.code]||{};
-  return `<h3>Invite family</h3><div class="seatlist invlist">${P.map(p=>{const s=st[p.pid];
+  return `<h3>Invite family</h3><p class="note">Tap Invite. If they have Turn alerts on, their phone pings.</p><div class="seatlist invlist">${P.map(p=>{const s=st[p.pid];
     return `<div><span>${av(p.name)} ${esc(p.name)}</span>${s?`<small>${s==='ping'?'Invited, their phone pinged':s==='sent'?'Invited. They\'ll see it in Cartas':s==='busy'?'Sending…':'Couldn\'t send'}</small>`:`<button class="chip" data-act="invite" data-pid="${esc(p.pid)}">Invite</button>`}</div>`}).join('')}</div>`;
 }
 async function invite(pid){
@@ -375,6 +381,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [24,['Invites now pop up straight away, even while Cartas is open.','Invite family sits at the top when you start an Online game.']],
   [23,['Invite family straight from the app: start an Online game and tap Invite next to their name.','If they have alerts on, their phone pings. Otherwise they see the invite next time they open Cartas.','Game codes still work too.']],
   [22,['Win a game and your cards bounce all over the screen. Lose and they fall off the table!','Not your thing? Switch it off in Settings.']],
   [21,['Your online games now show at the top of the home screen when it\'s your turn. Tap Play to jump back in.','Tapping a Your turn alert takes you straight to the game.']],
@@ -862,11 +869,13 @@ function onlineWaitHTML(){
   let inner;
   if(d&&d.status==='waiting'){
     const rows=d.seats.map((x,i)=>`<div><span>${x.bot?esc(x.name):x.uid?esc(x.name):'<i>waiting…</i>'}</span><small>${i===ON.seat?'you':x.bot?'bot':d.n===4&&d.game!=='arrisca'?(i%2===ON.seat%2?'partner':'other team'):'opponent'}</small></div>`).join('');
-    inner=`<h3>Game code</h3><div class="code" id="game-code">${esc(d.code)}</div>
-    <p>Invite family below, or send this code to the other ${d.seats.filter(x=>!x.bot&&!x.uid).length>1?'players':'player'}. They open the invite link (or the app, pick <b>Online</b> and type the code). The cards are dealt when every seat is filled.</p>
-    <div class="seatlist">${rows}</div>
-    ${invitePanelHTML(d)}
-    <div class="actions left">${navigator.share?`<button class="btn primary" data-act="share">Send invite</button>`:''}<button class="btn ${navigator.share?'':'primary'}" data-act="copy">${ON.copied?'Copied':'Copy invite link'}</button><button class="btn ghost" data-act="leave">Back</button></div>`;
+    const fam=invitePanelHTML(d);
+    inner=`${fam}
+    <h3>${fam?'Or send the code':'Game code'}</h3><div class="code" id="game-code">${esc(d.code)}</div>
+    <p>Send this code or link to the other ${d.seats.filter(x=>!x.bot&&!x.uid).length>1?'players':'player'}. They open the link (or the app, pick <b>Online</b> and type the code). The cards are dealt when every seat is filled.</p>
+    <div class="actions left">${navigator.share?`<button class="btn" data-act="share">Share link</button>`:''}<button class="btn" data-act="copy">${ON.copied?'Copied':'Copy link'}</button></div>
+    <h3>Seats</h3><div class="seatlist">${rows}</div>
+    <div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
   }else if(d===null&&!ON.stale)inner=`<p>Connecting to the game…</p><div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
   else inner=`<p>${ON.msg?esc(ON.msg):"Can't reach the game right now. Check your connection."}</p><div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
   return `<div class="setup"><div class="hero"><div><h1>${GNAME[d&&d.game]||'Casino'}</h1></div></div><div class="panel">${inner}</div></div>`;
@@ -1074,7 +1083,7 @@ async function initOnline(){
   try{
     const fb=await window.fbReady;
     if(!fb){ON.unavailable=true;softRender();return}
-    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;shareSkin();flushResults();flushFeedback();sessionPing();
+    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;watchInvites();shareSkin();flushResults();flushFeedback();sessionPing();
     if(cfg.alerts)pushSubscribe(false).catch(()=>{});
     if(prof)saveProf();
     softRender();loadMine();
