@@ -1,5 +1,5 @@
 const app=document.getElementById('app');
-let renaming=false,installEvt=null,screen='setup',sel={card:null,items:[]},showRules=false,showSkins=false,peek=null,quitArm=false,timer=null,hintNote='',online=false;
+let renaming=false,sheet=null,installEvt=null,screen='setup',sel={card:null,items:[]},showRules=false,showSkins=false,peek=null,quitArm=false,timer=null,hintNote='',online=false;
 const SKINS=[
   {id:'kitchen',name:'Kitchen table',note:'Late night, cream cloth, dishes still out',sw:'linear-gradient(135deg,#6d4024 0 22%,#e6dcc2 22% 100%)',c:['#f4f0e6','#9c2027']},
   {id:'light',name:'Light',note:'Bright daytime kitchen',sw:'linear-gradient(135deg,#c8955f 0 22%,#f4eedd 22% 100%)',c:['#f4f0e6','#9c2027']},
@@ -149,9 +149,11 @@ function render(){
   else if(online&&!S)h=onlineWaitHTML();
   else h=gameHTML();
   if(showSkins)h+=skinsHTML();
+  if(sheet==='table'&&screen==='setup'&&prof)h+=tableSheetHTML();
+  if(sheet==='settings'&&screen==='setup'&&prof)h+=settingsSheetHTML();
   if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${(S?S.game:cfg.game)==='bisca'?BRULES:RULES}<div class="row"><button class="btn primary" data-act="closeRules">Got it</button></div></div></div>`;
   recordResult();
-  app.className='app'+(prof&&screen==='game'&&S?' game':'');
+  app.className='app'+(prof&&screen==='game'&&S?' game':' homeapp');
   app.innerHTML=h;
   if(peek)drawPeek();
   updateTitle();
@@ -160,11 +162,13 @@ function softRender(){const a=document.activeElement;if(a&&a.tagName==='INPUT')r
 function updateTitle(){document.title=(online&&S&&S.phase==='play'&&S.turn===ON.seat)?'Your turn · Cartas':'Cartas'}
 
 function welcomeHTML(){
-  return `<div class="setup"><div class="hero"><div class="spread">${cardHTML({r:10,s:'D'})}${cardHTML({r:1,s:'S'})}${cardHTML({r:2,s:'S'})}</div>
-    <div><h1>Cartas</h1><p>Casino and Bisca, the way we play them at the kitchen table.</p></div></div>
-    <div class="panel"><h3>Welcome</h3><label class="field"><span>What do we call you?</span><input class="txt" id="welcome-name" maxlength="12" placeholder="e.g. Jono" autocomplete="nickname"></label>
-    <p class="note">No account needed. Your name and scores stay on this phone.</p>
-    <div class="actions left"><button class="btn primary big" data-act="welcome">Let's play</button></div></div></div>`;
+  return `<div class="home welcome">
+    <div class="wfan">${cardHTML({r:10,s:'D'})}${cardHTML({r:1,s:'H'})}${cardHTML({r:7,s:'S'})}</div>
+    <h1 class="brand big">Cartas</h1>
+    <p class="wsub">Casino and Bisca, the way we play them at the kitchen table.</p>
+    <section class="tcard"><label class="field"><span class="kicker">What do we call you?</span><input class="txt" id="welcome-name" maxlength="12" placeholder="Your name" autocomplete="nickname"></label>
+    <p class="note">No account needed. Your name and scores stay on this phone.</p></section>
+    <div class="dealbar"><span></span><button class="deal" data-act="welcome">Let's play</button></div></div>`;
 }
 function statsPanel(){
   const st=prof.stats,row=(l,x)=>x.p?`<div><span>${l}</span><small>${x.w} won of ${x.p} · ${Math.round(100*x.w/x.p)}%</small></div>`:'';
@@ -206,75 +210,98 @@ function rulesPanel(){
 }
 const lookPanel=()=>`<div class="panel"><h3>Look</h3><div class="seatrow"><span class="pos"><b>${SKINS.find(k=>k.id===skin).name}</b>Just for this phone</span><button class="btn" data-act="skins">Change</button></div></div>`;
 const POS4=['You','Left','Partner','Right'];
-function setupHTML(){
-  const local=cfg.mode!=='online';
-  let body='';
+const GEAR=`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>`;
+const avColor=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return ['#b8432f','#2f6f8f','#6a8f2f','#8f5a2f','#7a3f8f','#2f8f6f','#8f2f52'][h%7]};
+const av=(n,cls='')=>`<span class="av ${cls}" style="background:${avColor(n||'?')}">${esc((n||'?').trim().charAt(0).toUpperCase())}</span>`;
+function wonTotal(){const st=prof.stats,b=st.bisca||blankStats();return ['solo','team','pass','online'].reduce((a,k)=>a+st[k].w+b[k].w,0)}
+function gameCardHTML(id){
+  const on=cfg.game===id,c=id==='bisca'?{n:'Bisca',t:'Tricks, trumps, aces and sevens',r:'A',s:'♥',r2:'7'}:{n:'Casino',t:'Capture and build, first to 31',r:'10',s:'♦'};
+  return `<button class="gcard ${on?'on':''}" data-act="game" data-v="${id}" aria-pressed="${on}">
+    <span class="gi tl">${c.r}<i>${c.s}</i></span><span class="gi br">${c.r}<i>${c.s}</i></span>
+    <span class="gpip">${c.s}</span>
+    <span class="gname">${c.n}</span><span class="gtag">${c.t}</span></button>`;
+}
+function lineupHTML(){
   const bis=cfg.game==='bisca',bo=bOpts();
-  if(local&&bis){
-    const idx=bo.n===2?[0,2]:[0,1,2,3],L=bo.n===2?['You','Your opponent']:['You','On your left','Across from you (partner)','On your right'];
-    body=`${bSetupPanel()}
-    <div class="panel"><h3>Who's playing</h3>
-      ${idx.map((i,k)=>{const s=cfg.seats[i];return `<div class="seatrow"><label class="pos" for="seat-name-${i}"><b>${L[k]}</b>
-        <input class="txt" id="seat-name-${i}" data-name="${i}" value="${esc(s.name)}" maxlength="12"></label>
-        ${i===0?`<span class="note">Person</span>`:`<div class="seg"><button data-act="human" data-i="${i}" data-v="1" aria-pressed="${s.human}">Person</button><button data-act="human" data-i="${i}" data-v="0" aria-pressed="${!s.human}">Bot</button></div>`}
-      </div>`}).join('')}
-      <div class="note">More than one person on this phone? Pass it round. Each player's cards stay hidden until they tap to see them.</div>
-    </div>
-    ${hintsPanel()}${lookPanel()}${statsPanel()}${installPanel()}
-    <div class="actions"><button class="btn ghost big" data-act="rules">How to play</button><button class="btn primary big" data-act="start">Deal the cards</button></div>`;
-  }else if(local){
-    const lbl=['You','On your left','Across from you','On your right'];
-    body=`<div class="panel"><h3>Teams</h3>
-      <div class="seg"><button data-act="teams" data-v="1" aria-pressed="${cfg.teams}">Two teams</button><button data-act="teams" data-v="0" aria-pressed="${!cfg.teams}">Every player for themselves</button></div>
-      <div class="note">${cfg.teams?'You and the player across from you are partners and share a pile.':'Each player scores on their own.'}</div>
-    </div>
-    <div class="panel"><h3>Who's playing</h3>
-      ${cfg.seats.map((s,i)=>`<div class="seatrow"><label class="pos" for="seat-name-${i}"><b>${lbl[i]}${cfg.teams&&i===2?' (partner)':''}</b>
-        <input class="txt" id="seat-name-${i}" data-name="${i}" value="${esc(s.name)}" maxlength="12"></label>
-        ${i===0?`<span class="note">Person</span>`:`<div class="seg"><button data-act="human" data-i="${i}" data-v="1" aria-pressed="${s.human}">Person</button><button data-act="human" data-i="${i}" data-v="0" aria-pressed="${!s.human}">Bot</button></div>`}
-      </div>`).join('')}
-      <div class="note">More than one person on this phone? Pass it round. Each player's cards stay hidden until they tap to see them.</div>
-    </div>
-    ${rulesPanel()}${hintsPanel()}${lookPanel()}${statsPanel()}${installPanel()}
-    <div class="actions"><button class="btn ghost big" data-act="rules">How to play</button><button class="btn primary big" data-act="start">Deal the cards</button></div>`;
+  let idx,roles;
+  if(bis&&bo.n===2){idx=[0,2];roles=['You','Opponent']}
+  else{idx=[0,1,2,3];const t=bis||cfg.teams;roles=t?['You','Opponent','Partner','Opponent']:['You','Opponent','Opponent','Opponent']}
+  return `<ul class="lineup">${idx.map((i,k)=>{const st=cfg.seats[i];
+    return `<li class="${roles[k]==='Partner'||k===0?'ours':''}">${av(st.name)}<span class="ln"><b>${esc(st.name)}</b><small>${roles[k]}${i?` · ${st.human?'person':'bot'}`:''}</small></span>
+      ${i?`<button class="chip" data-act="human" data-i="${i}" data-v="${st.human?0:1}" aria-label="Make ${esc(st.name)} a ${st.human?'bot':'person'}">${st.human?'Person':'Bot'}</button>`:''}</li>`}).join('')}</ul>`;
+}
+function rulesLine(){
+  const h=hintCap(),ht=h===0?'no hints':h<0?'unlimited hints':`${h} hints`;
+  if(cfg.game==='bisca'){const o=bOpts(),n=cfg.mode==='online'?cfg.on.n:o.n;
+    return [n===4?'2 teams':'1 on 1',n===2?`${o.hs} cards`:'3 cards',o.swap2?'2 swaps trump':'no swapping',o.follow?'follow suit at the end':null,`first to ${o.matchTo}`,ht].filter(Boolean).join(' · ')}
+  return [cfg.mode==='online'?null:(cfg.teams?'2 teams':'every player for themselves'),`to ${cfg.target}`,cfg.sweeps?'clarizas count':'no clariza points',ht].filter(Boolean).join(' · ');
+}
+function tableSheetHTML(){
+  const bis=cfg.game==='bisca',bo=bOpts(),local=cfg.mode!=='online';
+  let seats='';
+  if(local){
+    const idx=bis&&bo.n===2?[0,2]:[0,1,2,3];
+    const L=bis&&bo.n===2?['You','Your opponent']:['You','On your left',(bis||cfg.teams)?'Across (partner)':'Across','On your right'];
+    seats=`<div class="panel"><h3>Names</h3>${idx.map((i,k)=>`<div class="seatrow"><label class="pos" for="seat-name-${i}"><b>${L[k]}</b>
+        <input class="txt" id="seat-name-${i}" data-name="${i}" value="${esc(cfg.seats[i].name)}" maxlength="12"></label>
+        ${i===0?'':`<div class="seg"><button data-act="human" data-i="${i}" data-v="1" aria-pressed="${cfg.seats[i].human}">Person</button><button data-act="human" data-i="${i}" data-v="0" aria-pressed="${!cfg.seats[i].human}">Bot</button></div>`}</div>`).join('')}
+      <p class="note">More than one person on this phone? Pass it round; each player's cards stay hidden until they tap to see them.</p></div>`;
+  }
+  const teams=!bis&&local?`<div class="panel"><h3>Teams</h3><div class="seg"><button data-act="teams" data-v="1" aria-pressed="${cfg.teams}">Two teams</button><button data-act="teams" data-v="0" aria-pressed="${!cfg.teams}">Every player for themselves</button></div></div>`:'';
+  return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>${bis?'Bisca':'Casino'} table</h2>
+    ${teams}${bis?bSetupPanel():rulesPanel()}${hintsPanel()}${seats}
+    <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
+}
+function settingsSheetHTML(){
+  return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
+    <div class="profilehead">${av(prof.name,'lg')}<div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won on this phone</p></div></div>
+    <div class="panel"><h3>Look</h3><div class="skins">${SKINS.map(k=>`<button class="skin" data-act="skin" data-v="${k.id}" aria-pressed="${skin===k.id}"><span class="sw" style="background:${k.sw}"><i style="left:16px;background:${k.c[0]};rotate:-8deg"></i><i style="left:30px;background:${k.c[1]};rotate:6deg;box-shadow:inset 0 0 0 2px ${k.c[0]},0 2px 4px rgba(0,0,0,.4)"></i></span><b>${k.name}</b><small>${k.note}</small></button>`).join('')}</div></div>
+    ${statsPanel()}${installPanel()}
+    <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
+}
+function setupHTML(){
+  const local=cfg.mode!=='online',bis=cfg.game==='bisca';
+  let body='',cta='';
+  if(local){
+    body=`<section class="tcard"><div class="tchead"><span class="kicker">At the table</span><button class="link" data-act="table">Table &amp; rules</button></div>
+      ${lineupHTML()}<p class="rline">${esc(rulesLine())}</p></section>`;
+    cta=`<button class="deal" data-act="start">Deal the cards</button>`;
   }else{
     let inner='';
     if(ON.unavailable)inner=`<p class="note">Online play needs an internet connection. You can still play on this phone.</p>`;
     else if(!ON.ready)inner=`<p class="note">Connecting…</p>`;
     else if(ON.pick){
       const d=ON.pick.d,nm=i=>d.seats[i].bot?d.seats[i].name+' (bot)':(d.seats[i].name||'open seat');
-      inner=`<h3>Pick your seat in game ${esc(d.code)}</h3><div class="pickseat">${ON.pick.open.map(i=>`<button data-act="pickseat" data-i="${i}"><b>Partner: ${esc(nm((i+2)%4))}</b><span class="note">Against ${esc(nm((i+1)%4))} and ${esc(nm((i+3)%4))}</span></button>`).join('')}</div>
+      inner=`<div class="tchead"><span class="kicker">Pick your seat in ${esc(d.code)}</span></div><div class="pickseat">${ON.pick.open.map(i=>`<button data-act="pickseat" data-i="${i}"><b>Partner: ${esc(nm((i+2)%4))}</b><span class="note">Against ${esc(nm((i+1)%4))} and ${esc(nm((i+3)%4))}</span></button>`).join('')}</div>
         <div class="actions left"><button class="btn ghost" data-act="cancelpick">Cancel</button></div>`;
     }else{
-      const mine=ON.mine.map(raw=>{
-        const d=normalize(raw);const seat=d.seats.findIndex(x=>x.uid===ON.uid);
-        const others=d.seats.filter((x,i)=>i!==seat&&(x.uid||x.bot)).map(x=>x.name).join(', ');
-        const st=d.status==='waiting'?'waiting for players':d.status==='over'?'finished':(d.state&&d.state.phase==='play'&&d.state.turn===seat?'your turn':'in play');
-        return `<button class="gamerow" data-act="resume" data-code="${esc(d.code)}"><b>${esc(d.code)}</b><span>${d.game==='bisca'?'Bisca':'Casino'} ${others?'with '+esc(others):'· nobody yet'}</span><small class="${st==='your turn'?'hot':''}">${st}</small></button>`;
-      }).join('');
       const n=cfg.on.n;
-      inner=`<p class="note">Playing as <b>${esc(prof.name)}</b></p>
-        <div class="seg"><button data-act="onn" data-v="2" aria-pressed="${n===2}">2 players</button><button data-act="onn" data-v="4" aria-pressed="${n===4}">4 players, 2 teams</button></div>
-        ${n===4?[2,1,3].map(i=>`<div class="seatrow"><span class="pos"><b>${['','On your left','Your partner','On your right'][i]}</b>${i===2?'Across from you':'Other team'}</span>
-          <div class="seg"><button data-act="onperson" data-i="${i}" data-v="1" aria-pressed="${cfg.on.person[i]}">Person</button><button data-act="onperson" data-i="${i}" data-v="0" aria-pressed="${!cfg.on.person[i]}">Bot</button></div></div>`).join(''):''}
-        <div class="actions left"><button class="btn primary" data-act="create">Start a game</button></div>
-        <h3>Or join one</h3>
-        <div class="joinrow"><input class="txt" id="join-code" placeholder="Code" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Game code"><button class="btn" data-act="join">Join</button></div>
-        ${ON.msg?`<p class="note warn">${esc(ON.msg)}</p>`:''}
-        ${mine?`<h3>Your games</h3><div class="gamelist">${mine}</div>`:''}`;
+      inner=`<div class="tchead"><span class="kicker">New game</span><button class="link" data-act="table">Rules</button></div>
+        <div class="seg"><button data-act="onn" data-v="2" aria-pressed="${n===2}">1 on 1</button><button data-act="onn" data-v="4" aria-pressed="${n===4}">2 teams of 2</button></div>
+        ${n===4?`<ul class="lineup">${[2,1,3].map(i=>`<li class="${i===2?'ours':''}">${av(['','L','P','R'][i])}<span class="ln"><b>${['','On your left','Your partner','On your right'][i]}</b><small>${i===2?'Across from you':'Other team'}</small></span>
+          <button class="chip" data-act="onperson" data-i="${i}" data-v="${cfg.on.person[i]?0:1}">${cfg.on.person[i]?'Person':'Bot'}</button></li>`).join('')}</ul>`:''}
+        <p class="rline">${esc(rulesLine())}</p>`;
+      cta=`<button class="deal" data-act="create">Start a game</button>`;
     }
-    body=`<div class="panel"><h3>Online</h3>${inner}</div>
-      ${bis?bSetupPanel():rulesPanel()}${hintsPanel()}${lookPanel()}${statsPanel()}${installPanel()}
-      <div class="actions"><button class="btn ghost big" data-act="rules">How to play</button></div>`;
+    const mine=ON.ready?ON.mine.map(raw=>{
+      const d=normalize(raw);const seat=d.seats.findIndex(x=>x.uid===ON.uid);
+      const others=d.seats.filter((x,i)=>i!==seat&&(x.uid||x.bot)).map(x=>x.name).join(', ');
+      const st=d.status==='waiting'?'waiting':d.status==='over'?'finished':(d.state&&d.state.phase==='play'&&d.state.turn===seat?'your turn':'in play');
+      return `<button class="gamerow" data-act="resume" data-code="${esc(d.code)}"><b>${esc(d.code)}</b><span>${d.game==='bisca'?'Bisca':'Casino'}${others?' with '+esc(others):''}</span><small class="${st==='your turn'?'hot':''}">${st}</small></button>`;
+    }).join(''):'';
+    body=`<section class="tcard">${inner}</section>
+      ${ON.ready&&!ON.pick?`<section class="tcard"><div class="tchead"><span class="kicker">Join with a code</span></div>
+        <div class="joinrow"><input class="txt" id="join-code" placeholder="ABCD" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Game code"><button class="btn" data-act="join">Join</button></div>
+        ${ON.msg?`<p class="note warn">${esc(ON.msg)}</p>`:''}</section>`:''}
+      ${mine?`<section class="tcard"><div class="tchead"><span class="kicker">Your games</span></div><div class="gamelist">${mine}</div></section>`:''}`;
   }
-  return `<div class="setup">
-  <div class="hero">
-    <div class="spread">${bis?cardHTML({r:1,s:'H'})+cardHTML({r:7,s:'H'})+cardHTML({r:13,s:'C'}):cardHTML({r:10,s:'D'})+cardHTML({r:1,s:'S'})+cardHTML({r:2,s:'S'})}</div>
-    <div><h1>${bis?'Bisca':'Casino'}</h1><p>${bis?'Tricks and trumps, aces and sevens, at the kitchen table.':'The capture-and-build card game, at the kitchen table.'}</p></div>
-  </div>
-  <div class="seg gamepick"><button data-act="game" data-v="casino" aria-pressed="${!bis}">Casino</button><button data-act="game" data-v="bisca" aria-pressed="${bis}">Bisca</button></div>
-  <div class="seg"><button data-act="mode" data-v="local" aria-pressed="${local}">On this phone</button><button data-act="mode" data-v="online" aria-pressed="${!local}">Online</button></div>
-  ${body}
+  return `<div class="home">
+    <header class="hbar"><span class="brand">Cartas</span>
+      <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
+    <div class="decks">${gameCardHTML('casino')}${gameCardHTML('bisca')}</div>
+    <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local}">Online</button></div>
+    ${body}
+    <div class="dealbar"><button class="link" data-act="rules">How to play</button>${cta}</div>
   </div>`;
 }
 function onlineWaitHTML(){
@@ -676,6 +703,9 @@ app.addEventListener('click',e=>{
     case 'target':cfg.target=+t.dataset.v;saveCfg();break;
     case 'sweeps':cfg.sweeps=t.dataset.v==='1';saveCfg();break;
     case 'rules':showRules=true;break;
+    case 'table':sheet='table';break;
+    case 'settings':sheet='settings';break;
+    case 'closeSheet':if(e.target.closest('[data-stop]')&&!e.target.closest('button'))return;sheet=null;renaming=false;break;
     case 'game':cfg.game=t.dataset.v;saveCfg();break;
     case 'bn':cfg.bisca=Object.assign(bOpts(),{n:+t.dataset.v});saveCfg();break;
     case 'bhs':cfg.bisca=Object.assign(bOpts(),{hs:+t.dataset.v});saveCfg();break;
