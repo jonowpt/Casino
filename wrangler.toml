@@ -1,0 +1,4 @@
+# Lets Cloudflare deploy the turn alerts worker straight from GitHub (build path: /). The app itself is GitHub Pages.
+name = "cartas-push"
+main = "push/worker.js"
+compatibility_date = "2025-09-01"
