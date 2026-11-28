@@ -315,8 +315,24 @@ function invitePanelHTML(d){
   const P=familyPeople().filter(p=>p.pid!==prof.pid&&!seated.has(p.pid)).sort((a,b)=>b.c-a.c||b.at-a.at).slice(0,10);
   if(!P.length)return '';
   const st=ON.invited[d.code]||{};
-  return `<h3>Invite family</h3><p class="note">Tap Invite. If they have Turn alerts on, their phone pings.</p><div class="seatlist invlist">${P.map(p=>{const s=st[p.pid];
-    return `<div><span>${av(p.name)} ${esc(p.name)}</span>${s?`<small>${s==='ping'?'Invited, their phone pinged':s==='sent'?'Invited. Alerts are off on their phone, so they\'ll see it when they open Cartas':s==='busy'?'Sending…':'Couldn\'t send'}</small>`:`<button class="chip" data-act="invite" data-pid="${esc(p.pid)}">Invite</button>`}</div>`}).join('')}</div>`;
+  return `<h3>Invite family</h3><p class="note">Tap Invite. If they have Turn alerts on, their phone pings. If not, they see it next time they open Cartas.</p><div class="seatlist invlist">${P.map(p=>{const s=st[p.pid];
+    return `<div><span>${av(p.name)} ${esc(p.name)}</span>${s?`<small>${s==='ping'?'Invited, phone pinged':s==='sent'?'Invited, alerts off':s==='busy'?'Sending…':'Couldn\'t send'}${s==='ping'||s==='sent'?` <button class="link" data-act="uninvite" data-pid="${esc(p.pid)}">Cancel</button>`:''}</small>`:`<button class="chip" data-act="invite" data-pid="${esc(p.pid)}">Invite</button>`}</div>`}).join('')}</div>`;
+}
+let cancelArm=false;
+async function uninvite(pid){
+  const d=ON.data;if(!d)return;
+  await ON.db.dropInvite(pid,d.code);const st=ON.invited[d.code]||{};delete st[pid];render();
+}
+// Host cancels a waiting game: invites go (everyone the family knows, in case this phone forgot who it asked), then the game.
+async function cancelGame(){
+  const d=ON.data;if(!d||ON.seat!==0)return;
+  if(!cancelArm){cancelArm=true;render();setTimeout(()=>{if(cancelArm){cancelArm=false;render()}},2500);return}
+  cancelArm=false;const code=d.code;
+  try{
+    await Promise.all(familyPeople().map(p=>ON.db.dropInvite(p.pid,code)));
+    if(ON.db.deleteGame)await ON.db.deleteGame(code);
+  }catch(e){}
+  delete ON.invited[code];leaveOnline();
 }
 async function invite(pid){
   const d=ON.data;if(!d||!ON.db.sendInvite)return;
@@ -388,6 +404,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [28,['A home button (the little house) on every screen gets you back to the start.','Changed your mind? Cancel an invite, or cancel a game you started that nobody joined yet.']],
   [26,['Alerts now say what\'s going on: whose turn it is, or who invited you.','Settings is tidier. Change the look under Look.']],
   [24,['Invites now pop up straight away, even while Cartas is open.','Invite family sits at the top when you start an Online game.']],
   [23,['Invite family straight from the app: start an Online game and tap Invite next to their name.','If they have alerts on, their phone pings. Otherwise they see the invite next time they open Cartas.','Game codes still work too.']],
@@ -724,11 +741,18 @@ function statsPanel(){
     <div class="seatrow"><span class="pos"><b>Name</b>Change it any time. Your wins stay with you.</span><button class="btn" data-act="rename">Change</button></div>
     ${renaming?`<div class="joinrow"><input class="txt" id="rename" value="${esc(prof.name)}" maxlength="12"><button class="btn primary" data-act="saveName">Save</button></div>`:''}</div>`;
 }
+// Home screen nudge to install, until it's installed or waved off (comes back after two weeks).
+function installBannerHTML(){
+  if(isStandalone())return '';
+  try{if(Date.now()-(+localStorage.getItem('cartas-noinstall')||0)<14*864e5)return ''}catch(e){}
+  const how=installEvt?'':isIOS()?'In Safari tap Share, then <b>Add to Home Screen</b>.':'In Chrome tap <b>⋮</b>, then <b>Add to Home screen</b> or <b>Install app</b>.';
+  return `<div class="instbar"><span><b>Get Cartas on your home screen</b>${how?`<small>${how}</small>`:'<small>Opens like an app, alerts work, works offline.</small>'}</span><span class="tbbtns"><button class="link" data-act="noInstall">Not now</button>${installEvt?'<button class="tbgo" data-act="install">Install</button>':''}</span></div>`;
+}
 function installPanel(){
   if(isStandalone())return '';
   if(installEvt)return `<div class="panel"><h3>Install</h3><div class="seatrow"><span class="pos"><b>Add Cartas to your phone</b>Opens like an app, works offline</span><button class="btn primary" data-act="install">Install</button></div></div>`;
   if(isIOS())return `<div class="panel"><h3>Install</h3><p class="note">In Safari, tap the Share button, then <b>Add to Home Screen</b>. Cartas then opens like an app.</p></div>`;
-  return '';
+  return `<div class="panel"><h3>Install</h3><p class="note">In Chrome, tap <b>⋮</b> then <b>Add to Home screen</b> or <b>Install app</b>. Cartas then opens like an app.</p></div>`;
 }
 function skinsHTML(){
   return `<div class="overlay" data-act="closeSkins"><div class="sheet" data-stop><h2>Pick a look</h2><p class="note">Just for this phone. Everyone picks their own.</p>
@@ -758,13 +782,14 @@ const lookPanel=()=>`<div class="panel"><h3>Look</h3><div class="seatrow"><span 
 const POS4=['You','Left','Partner','Right'];
 const GEAR=`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>`;
 const ICON={
+  home:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 11l8-7 8 7M6.5 9v10h4v-5h3v5h4V9"/></svg>`,
   look:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>`,
   rules:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M9.2 9a2.9 2.9 0 1 1 4.3 2.5c-.9.5-1.5 1.1-1.5 2.1v.6"/><circle cx="12" cy="17.6" r="1.3" fill="currentColor"/></svg>`,
   quit:`<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>`,
   back:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>`,
   bulb:`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z"/></svg>`};
 function menuHTML(hint=''){
-  return `<div class="menu">${hint}<button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button>${online?`<button class="ib" data-act="quit" aria-label="Back to menu">${ICON.back}</button>`:quitArm?`<button class="ib arm" data-act="quit">Quit?</button>`:`<button class="ib" data-act="quit" aria-label="Quit game">${ICON.quit}</button>`}</div>`;
+  return `<div class="menu">${hint}<button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button>${online?`<button class="ib" data-act="quit" aria-label="Home">${ICON.home}</button>`:quitArm?`<button class="ib arm" data-act="quit">Quit?</button>`:`<button class="ib" data-act="quit" aria-label="Quit to home">${ICON.home}</button>`}</div>`;
 }
 const avColor=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return ['#b8432f','#2f6f8f','#6a8f2f','#8f5a2f','#7a3f8f','#2f8f6f','#8f2f52'][h%7]};
 const av=(n,cls='')=>`<span class="av ${cls}" style="background:${avColor(n||'?')}">${esc((n||'?').trim().charAt(0).toUpperCase())}</span>`;
@@ -865,7 +890,7 @@ function setupHTML(){
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
-    ${turnBannerHTML()}${inviteBannerHTML()}
+    ${turnBannerHTML()}${inviteBannerHTML()}${installBannerHTML()}
     <div class="decks three">${gameCardHTML('casino')}${gameCardHTML('bisca')}${gameCardHTML('arrisca')}</div>
     <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
     ${homeTab==='board'?boardHTML():body}
@@ -883,10 +908,11 @@ function onlineWaitHTML(){
     <p>Send this code or link to the other ${d.seats.filter(x=>!x.bot&&!x.uid).length>1?'players':'player'}. They open the link (or the app, pick <b>Online</b> and type the code). The cards are dealt when every seat is filled.</p>
     <div class="actions left">${navigator.share?`<button class="btn" data-act="share">Share link</button>`:''}<button class="btn" data-act="copy">${ON.copied?'Copied':'Copy link'}</button></div>
     <h3>Seats</h3><div class="seatlist">${rows}</div>
-    <div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
+    <div class="actions left"><button class="btn ghost" data-act="leave">Home</button>${ON.seat===0?`<button class="btn ${cancelArm?'danger':'ghost'}" data-act="cancelGame">${cancelArm?'Tap again to cancel':'Cancel game'}</button>`:''}</div>
+    <p class="note">Home keeps the game open under Your games.${ON.seat===0?' Cancel game deletes it and its invites.':''}</p>`;
   }else if(d===null&&!ON.stale)inner=`<p>Connecting to the game…</p><div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
   else inner=`<p>${ON.msg?esc(ON.msg):"Can't reach the game right now. Check your connection."}</p><div class="actions left"><button class="btn ghost" data-act="leave">Back</button></div>`;
-  return `<div class="setup"><div class="hero"><div><h1>${GNAME[d&&d.game]||'Casino'}</h1></div></div><div class="panel">${inner}</div></div>`;
+  return `<div class="setup"><div class="hero"><div><h1>${GNAME[d&&d.game]||'Casino'}</h1></div><button class="ib homeb" data-act="leave" aria-label="Home">${ICON.home}</button></div><div class="panel">${inner}</div></div>`;
 }
 
 function seatHTML(i){
@@ -1340,6 +1366,9 @@ app.addEventListener('click',e=>{
     case 'cancelpick':ON.pick=null;break;
     case 'resume':attach(ON.db.doc('games/'+t.dataset.code));return;
     case 'invite':invite(t.dataset.pid);return;
+    case 'uninvite':uninvite(t.dataset.pid);return;
+    case 'cancelGame':cancelGame();return;
+    case 'noInstall':try{localStorage.setItem('cartas-noinstall',Date.now())}catch(e){}break;
     case 'takeInvite':ON.invites=ON.invites.filter(v=>v.code!==t.dataset.code);joinOnline(t.dataset.code);return;
     case 'noInvite':ON.db.dropInvite(prof.pid,t.dataset.code);ON.invites=ON.invites.filter(v=>v.code!==t.dataset.code);break;
     case 'copy':{const code=inviteURL(ON.data&&ON.data.code);
