@@ -407,6 +407,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [32,['Feedback now tells you if your note actually sent. If it\'s stuck on your phone, open Send feedback again to retry.']],
   [31,['If your phone switches Turn alerts off, Cartas tells you on the home screen. One tap turns them back on.']],
   [30,['Arrisca: when you turn up Freeze, Flip Three or a Second Chance, you see the card. Pick someone and it slams down on them!']],
   [28,['A home button (the little house) on every screen gets you back to the start.','Changed your mind? Cancel an invite, or cancel a game you started that nobody joined yet.']],
@@ -451,31 +452,35 @@ function throwEmo(e){
 }
 
 /* ---------- feedback: a note to Jono from anyone in the family ---------- */
-let fbNote='',fbSent=false,fbList=null;
+let fbNote='',fbSent=false,fbList=null,fbErr='',fbSendErr='';
 function fbQueue(){try{return JSON.parse(localStorage.getItem('cartas-fb-q'))||[]}catch(e){return []}}
 function flushFeedback(){
-  if(!ON.db||!ON.db.sendFeedback)return;
-  const q=fbQueue();if(!q.length)return;
-  Promise.all(q.map(o=>ON.db.sendFeedback(o.id,o.d).then(()=>o.id,()=>null))).then(done=>{
-    const left=fbQueue().filter(o=>!done.includes(o.id));try{localStorage.setItem('cartas-fb-q',JSON.stringify(left))}catch(e){}});
+  if(!ON.db||!ON.db.sendFeedback)return Promise.resolve();
+  const q=fbQueue();if(!q.length)return Promise.resolve();
+  return Promise.all(q.map(o=>ON.db.sendFeedback(o.id,o.d).then(()=>o.id,e=>{fbSendErr=(e&&(e.code||e.message))||'error';return null}))).then(done=>{
+    if(done.every(Boolean))fbSendErr='';
+    const left=fbQueue().filter(o=>!done.includes(o.id));try{localStorage.setItem('cartas-fb-q',JSON.stringify(left))}catch(e){}
+    if(sheet==='feedback')render();});
 }
 function sendFeedback(text){
   text=(text||'').trim().slice(0,1000);if(!text)return false;
   const id='f'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
   const d={at:Date.now(),text,name:prof?prof.name:'',pid:prof?prof.pid:'',game:S?(S.game||'casino'):cfg.game,screen,skin,v:APPV};
   const q=fbQueue();q.push({id,d});try{localStorage.setItem('cartas-fb-q',JSON.stringify(q.slice(-20)))}catch(e){}
-  flushFeedback();return true;
+  fbSendErr='';flushFeedback();return true;
 }
 const isOwner=()=>!!(prof&&/^jono/i.test(prof.name));
 function feedbackSheetHTML(){
-  if(isOwner()&&fbList===null&&ON.db&&ON.db.listFeedback){fbList=[];ON.db.listFeedback().then(r=>{fbList=r.sort((a,b)=>b.at-a.at);if(sheet==='feedback')render()}).catch(()=>{})}
-  const inbox=isOwner()?`<div class="panel"><h3>What the family said</h3>${fbList&&fbList.length?`<div class="rlist">${fbList.map(f=>`<div class="rrow fbrow"><span>${esc(f.text)}</span><small>${esc(f.name||'Someone')} · ${GNAME[f.game]||''} · ${ago(f.at)}</small></div>`).join('')}</div>`:`<p class="note">${ON.db?'Nothing yet.':'Connect to the internet to read the notes.'}</p>`}</div>`:'';
+  if(isOwner()&&fbList===null&&ON.db&&ON.db.listFeedback){fbList=[];fbErr='';ON.db.listFeedback().then(r=>{fbList=r.sort((a,b)=>b.at-a.at);if(sheet==='feedback')render()}).catch(e=>{fbErr=(e&&(e.code||e.message))||'error';if(sheet==='feedback')render()})}
+  const inbox=isOwner()?`<div class="panel"><h3>What the family said</h3>${fbList&&fbList.length?`<div class="rlist">${fbList.map(f=>`<div class="rrow fbrow"><span>${esc(f.text)}</span><small>${esc(f.name||'Someone')} · ${GNAME[f.game]||''} · ${ago(f.at)}</small></div>`).join('')}</div>`:`<p class="note">${fbErr?`Couldn't read the notes (${esc(fbErr)}). Check the feedback rules are pasted in the Firebase console.`:ON.db?'Nothing yet.':'Connect to the internet to read the notes.'}</p>`}</div>`:'';
+  const waiting=fbQueue().length;
+  const status=waiting?`<p class="note warn">${waiting} note${waiting>1?'s':''} saved on this phone, not sent yet. ${ON.db?(fbSendErr?`Sending failed (${esc(fbSendErr)}).`:'Sending…'):'They go when you\'re online.'}</p>`:'';
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>Send feedback</h2>
-    ${fbSent?`<p class="note">Thanks${prof?', '+esc(prof.name):''}! Jono will read it.</p><div class="row"><button class="btn" data-act="fbagain">Send another</button><button class="btn primary" data-act="closeSheet">Done</button></div>`
+    ${fbSent?`<p class="note">${fbQueue().length?'Saved.':'Sent.'} Thanks${prof?', '+esc(prof.name):''}! Jono will read it.</p><div class="row"><button class="btn" data-act="fbagain">Send another</button><button class="btn primary" data-act="closeSheet">Done</button></div>`
       :`<p class="note">Something not working, a rule we play differently, or an idea? Jono reads every note.</p>
     <textarea class="txt fbtxt" id="fbtext" maxlength="1000" rows="5" placeholder="Type here…">${esc(fbNote)}</textarea>
     <div class="row"><button class="btn ghost" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="fbsend">Send</button></div>`}
-    ${inbox}</div></div>`;
+    ${status}${inbox}</div></div>`;
 }
 
 /* ---------- render ---------- */
@@ -1357,7 +1362,7 @@ app.addEventListener('click',e=>{
     case 'emo':emoOpen=false;throwEmo(t.dataset.v);break;
     case 'buzz':cfg.buzz=t.dataset.v==='1';saveCfg();if(cfg.buzz)buzz(60);break;
     case 'party':cfg.party=t.dataset.v==='1';saveCfg();break;
-    case 'feedback':sheet='feedback';showRules=false;fbSent=false;fbList=null;break;
+    case 'feedback':sheet='feedback';showRules=false;fbSent=false;fbList=null;flushFeedback();break;
     case 'fbsend':{const el=document.getElementById('fbtext');if(!sendFeedback(el&&el.value))return;fbNote='';fbSent=true;break}
     case 'fbagain':fbSent=false;break;
     case 'saveName':if(setName((document.getElementById('rename')||{}).value))renaming=false;break;
