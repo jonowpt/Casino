@@ -70,7 +70,7 @@ function checkCapture(p,items){
   }
   return groupCount(vals,p.r)>0;
 }
-// Partner play: building on your partner's build can lean on their hand. The new build is theirs then.
+// Partner play: you can add to your partner's build at its value without holding that card yourself. The build stays theirs.
 const partnerOf=seat=>S&&S.teams?(seat+2)%4:-1;
 function buildOptions(p,items,hand,seat){
   if(isFace(p)||!items.length)return[];
@@ -78,7 +78,8 @@ function buildOptions(p,items,hand,seat){
   const rest=hand.filter(c=>c.id!==p.id&&!isFace(c));
   const mine=new Set(rest.map(c=>c.r));
   const pt=seat==null?-1:partnerOf(seat);
-  const theirs=new Set(pt>=0&&items.some(it=>it.type==='build'&&it.owner===pt)?S.hands[pt].filter(c=>!isFace(c)).map(c=>c.r):[]);
+  // Only what you can see: your partner owns a build of that value, so they must hold the card.
+  const theirs=new Set(pt>=0?items.filter(it=>it.type==='build'&&it.owner===pt).map(it=>it.value):[]);
   const Vs=[...new Set([...mine,...theirs])].sort((a,b)=>a-b);
   const out=[];
   for(const V of Vs){
@@ -131,15 +132,14 @@ function scoreMove(seat,m){
   }
   if(m.type==='build'){
     let s=5+cards.length*.6+P;
-    items.forEach(it=>{if(it.type==='build'){if(unitOf(it.owner)!==unitOf(seat))s+=3;else if(it.owner!==seat)s-=6}});
+    items.forEach(it=>{if(it.type==='build'){if(unitOf(it.owner)!==unitOf(seat))s+=3;else if(it.owner!==seat&&m.owner==null)s-=6}});
     return s;
   }
   let s=-pts(m.card)*3;
   if(!isFace(m.card))s-=1+(S.table.length===0?1.5:0);
   return s;
 }
-// Bots and hints never lean on the partner's hidden cards.
-const fairMoves=seat=>legalMoves(seat).filter(m=>m.owner==null);
+const fairMoves=seat=>legalMoves(seat);
 function bestMove(seat,noise=.6){
   let best=null,bs=-1e9;
   for(const m of fairMoves(seat)){const s=scoreMove(seat,m)+Math.random()*noise;if(s>bs){bs=s;best=m}}

@@ -206,7 +206,7 @@ const RULES=`
 <h3>On your turn, do one of these</h3>
 <ul>
 <li><b>Take</b>: capture table cards that match your card, or that add up to it. A 9 takes a 9, or a 5 and 4, or 6+3 and 9 all at once. Jacks, Queens and Kings only take their own rank.</li>
-<li><b>Build</b>: add your card to table cards to make a total you can capture next turn. Playing a 3 onto a 5 makes a build of 8, so you must hold an 8. You can also raise someone else's build, or make a multiple build (two lots of 8) that stays at 8. With a partner, you can build on their build using a card they hold: the build becomes theirs to take.</li>
+<li><b>Build</b>: add your card to table cards to make a total you can capture next turn. Playing a 3 onto a 5 makes a build of 8, so you must hold an 8. You can also raise someone else's build, or make a multiple build (two lots of 8) that stays at 8. With a partner, you can add to their build to make a multiple even without the card yourself: they built it, so they can take it.</li>
 <li><b>Drop</b>: lay a card on the table. Not allowed while you own a build.</li>
 </ul>
 <h3>Scoring each deal</h3>
@@ -407,7 +407,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
-  [33,['Casino with a partner: you can add to your partner\'s build with a card they hold. The build becomes theirs to take.','Casino: if both sides have the same number of cards, whoever has more spades gets the 3 points for cards too.']],
+  [34,['Casino with a partner: you can add to your partner\'s build even if you don\'t have the card to take it. They built it, so they can.','Casino: if both sides have the same number of cards, whoever has more spades gets the 3 points for cards too.']],
   [32,['Feedback now tells you if your note actually sent. If it\'s stuck on your phone, open Send feedback again to retry.']],
   [31,['If your phone switches Turn alerts off, Cartas tells you on the home screen. One tap turns them back on.']],
   [30,['Arrisca: when you turn up Freeze, Flip Three or a Second Chance, you see the card. Pick someone and it slams down on them!']],
