@@ -9,7 +9,8 @@ const SKINS=[
   {id:'dark',name:'Dark',note:'Plain and easy on the eyes',sw:'#1c1f24',c:['#e9ebee','#2e3b52']},
   {id:'classic',name:'Casino',note:'Green felt and a brass rail',sw:'radial-gradient(#2f7d4c,#164428)',c:['#f4f0e6','#1d3e7a']},
   {id:'future',name:'Futuristic',note:'Neon on black glass',sw:'linear-gradient(135deg,#0d1a2e,#05070e)',c:['#eef6ff','#00e5ff']},
-  {id:'oldtime',name:'Old-timey',note:'Velvet, mahogany, parchment',sw:'radial-gradient(#6e1a22,#3a150c)',c:['#efe4c8','#1f3b2a']}];
+  {id:'oldtime',name:'Old-timey',note:'Velvet, mahogany, parchment',sw:'radial-gradient(#6e1a22,#3a150c)',c:['#efe4c8','#1f3b2a']},
+  {id:'pixel',name:'Pixel',note:'Chunky blocks, grass, stone and planks',sw:'linear-gradient(180deg,#5fae3c 0 30%,#8b5a2b 30% 100%)',c:['#f2efe6','#3c8d2f']}];
 let skin='kitchen';
 try{const k=localStorage.getItem('casino-skin');if(SKINS.some(x=>x.id===k))skin=k}catch(e){}
 function applySkin(){if(skin==='kitchen')delete document.documentElement.dataset.skin;else document.documentElement.dataset.skin=skin}
@@ -408,6 +409,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [39,['New face styles: Blocky (made of squares) and Cut-out (like paper). Find them under Style when you make your face.','New Pixel look for the whole app. Try it under Look in Settings.']],
   [38,['Make your own face! Tap your name at the top, then Make your face. Pick hair, glasses and hats, even a Viking helmet.','Everyone at the table now shows their face.']],
   [37,['Arrisca: tap Bot next to a player to switch them to Person, then Off. Play with 2, 3 or 4.','Casino with a partner: tap their build and the game tells you what to add.','Settings: tap the words on a row, not just the button.']],
   [36,['Casino: tap Bot next to a player to switch them to Person, then Off. Turn two off to play 1 on 1, or one off for 3 players.']],
@@ -885,9 +887,9 @@ function faceSheetHTML(){
   // colour parts show swatches; the rest show the face with that option
   const sw=faceTab==='k'?FSKIN:faceTab==='c'?FHAIRC:faceTab==='bg'?FBG:null;
   const opts=[...Array(part.n).keys()].map(i=>`<button class="fopt ${sw?'swatch':''}" data-act="fpick" data-v="${i}" aria-pressed="${f[faceTab]===i}" aria-label="${part.name} ${i+1}${label(i)?' '+label(i):''}">${sw?`<i style="background:${sw[i]}"></i>`:faceSVG(Object.assign({},f,{[faceTab]:i}),{plain:true})}</button>`).join('');
-  const xmasNote=skin==='xmas'&&!f.t?'<p class="note">No hat picked, so you get a Santa hat while the Christmas look is on.</p>':'';
+  const xmasNote=skin==='xmas'&&!f.t?'<p class="note">No hat picked, so you get a Santa hat while the Christmas look is on.</p>':skin==='pixel'&&f.s!==1?'<p class="note">While the Pixel look is on, everyone shows up Blocky at the table.</p>':'';
   return `<div class="overlay" data-act="closeSheet"><div class="sheet facesheet" data-stop>
-    <div class="fhead"><div class="fbig">${faceSVG(f)}</div><div><h2>Your face</h2><button class="btn" data-act="fshuffle">Shuffle</button></div></div>
+    <div class="fhead"><div class="fbig">${faceSVG(f,{keep:true})}</div><div><h2>Your face</h2><button class="btn" data-act="fshuffle">Shuffle</button></div></div>
     <div class="ftabs">${FPARTS.map(p=>`<button data-act="ftab" data-v="${p.k}" aria-pressed="${p.k===faceTab}">${p.name}</button>`).join('')}</div>
     <div class="fgrid">${opts}</div>${xmasNote}
     <div class="row"><button class="btn ghost" data-act="settings">Cancel</button><button class="btn primary" data-act="fsave">Save</button></div></div></div>`;
@@ -1390,7 +1392,7 @@ app.addEventListener('click',e=>{
     case 'face':faceDraft=Object.assign({},prof.face||genFace(prof.name));faceTab='h';sheet='face';break;
     case 'ftab':faceTab=t.dataset.v;break;
     case 'fpick':faceDraft[faceTab]=+t.dataset.v;break;
-    case 'fshuffle':{const r=n=>Math.floor(Math.random()*n);faceDraft={k:r(6),h:r(15),c:r(FHAIRC.length),e:r(8),m:r(7),b:r(3)?0:r(6),g:r(3)?0:r(9),t:r(2)?0:r(18),x:r(5),bg:r(FBG.length)};break}
+    case 'fshuffle':{const r=n=>Math.floor(Math.random()*n);faceDraft={s:faceDraft.s||0,k:r(6),h:r(15),c:r(FHAIRC.length),e:r(8),m:r(7),b:r(3)?0:r(6),g:r(3)?0:r(9),t:r(2)?0:r(18),x:r(5),bg:r(FBG.length)};break}
     case 'fsave':prof.face=faceOK(faceDraft);saveProf();sheet='settings';break;
     case 'closeSheet':if(e.target.closest('[data-stop]')&&!e.target.closest('button'))return;sheet=null;renaming=false;break;
     case 'game':cfg.game=t.dataset.v;saveCfg();break;

@@ -5,6 +5,7 @@ const FSKIN=['#f8d9c4','#f1c27d','#d8a06a','#b97a4b','#8d5524','#5c3a21','#9bd66
 const FHAIRC=['#2b2220','#6b4226','#e3b94f','#c4562a','#b8b8b8','#f2f2f2','#ff6fae','#3d7bff','#2fbf71','#8e5bd8'];
 const FBG=['#2f6f8f','#8f3a4a','#3d7a4a','#a8742a','#5b4b8a','#2b2b2b','#d06a3a','#1f8a8a'];
 const FPARTS=[
+  {k:'s',name:'Style',n:3},
   {k:'k',name:'Skin',n:FSKIN.length},
   {k:'h',name:'Hair',n:15},
   {k:'c',name:'Colour',n:FHAIRC.length},
@@ -16,13 +17,14 @@ const FPARTS=[
   {k:'x',name:'Extras',n:5},
   {k:'bg',name:'Back',n:FBG.length},
 ];
+const FSTYLES=['Drawn','Blocky','Cut-out'];
 const FHATS=['None','Viking','Crown','Top hat','Cowboy','Beanie','Cap','Party','Chef','Pirate','Wizard','Flowers','Headphones','Santa','Graduate','Propeller','Antlers','Elf'];
 
 function faceHash(s){let h=2166136261;for(const ch of String(s))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0}
 // A made up face for anyone who hasn't made their own, the same every time for the same name.
 function genFace(seed){
   let h=faceHash(seed||'?');const r=n=>{h=Math.imul(h^(h>>>15),2246822507)>>>0;return h%n};
-  return {k:r(6),h:r(14)+1,c:r(5),e:r(3),m:r(4),b:r(5)===0?r(5)+1:0,g:r(4)===0?r(3)+1:0,t:0,x:r(3)===0?1:0,bg:r(FBG.length)};
+  return {s:0,k:r(6),h:r(14)+1,c:r(5),e:r(3),m:r(4),b:r(5)===0?r(5)+1:0,g:r(4)===0?r(3)+1:0,t:0,x:r(3)===0?1:0,bg:r(FBG.length)};
 }
 // The three family bots get faces that suit them.
 const BOT_FACES={
@@ -37,9 +39,14 @@ function faceSVG(f0,o={}){
   const skin=FSKIN[f.k],hc=FHAIRC[f.c],bg=FBG[f.bg];
   const theme=o.theme??(document.documentElement.dataset.skin||'');
   const t=f.t||(theme==='xmas'&&!o.plain?13:0);
+  // The Pixel look turns everyone blocky, like Christmas gives everyone a hat.
+  if(f.s===1||(theme==='pixel'&&!o.plain&&!o.keep))return blockySVG(f,t);
+  const cut=f.s===2;
   const dark=f.k>=4&&f.k<6;
   const line=dark?'#1a0f08':'#3a2418';
   const id='f'+(faceSVG.n=(faceSVG.n||0)+1);
+  // Cut-out: same parts, rough paper edges and a flat shadow, no outlines.
+  const fx=cut?`<filter id="${id}c" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="${faceHash(JSON.stringify(f))%97}"/><feDisplacementMap in="SourceGraphic" scale="4.5"/><feDropShadow dx="1.6" dy="2" stdDeviation="0" flood-color="#000" flood-opacity=".35"/></filter>`:'';
   let back='',front='',hat='';
   // hair behind the head
   switch(f.h){
@@ -133,10 +140,101 @@ function faceSVG(f0,o={}){
     case 16:hat=`<path d="M34 38Q30 22 20 18M24 24l-8 0M28 30l-10 4M66 38Q70 22 80 18M76 24l8 0M72 30l10 4" stroke="#8a5a2b" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="50" cy="66" r="4" fill="#e33"/>`;break;
     case 17:hat=`<path d="M26 44Q30 16 52 10Q70 6 84 22Q66 18 62 26Q74 34 74 44Z" fill="#2fa24a"/><rect x="24" y="40" width="52" height="7" rx="3" fill="#d42a2a"/><circle cx="85" cy="22" r="5" fill="#ffd34d"/>`;break;
   }
-  return `<svg class="facesvg" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="50" cy="50" r="50"/></clipPath></defs>
-<g clip-path="url(#${id})"><rect width="100" height="100" fill="${bg}"/>${back}
+  const paper=cut?`<rect width="100" height="100" fill="url(#${id}p)" opacity=".5"/>`:'';
+  const ptex=cut?`<pattern id="${id}p" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#fff" stroke-width=".6" opacity=".25"/></pattern>`:'';
+  return `<svg class="facesvg" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="50" cy="50" r="50"/></clipPath>${fx}${ptex}</defs>
+<g clip-path="url(#${id})"><rect width="100" height="100" fill="${bg}"/>${paper}<g ${cut?`filter="url(#${id}c)"`:''}>${back}
 <path d="M43 76h14v14h-14z" fill="${skin}"/><path d="M16 104Q18 86 38 85Q50 92 62 85Q82 86 84 104Z" fill="${dark?'#e8e1d4':'#3b4a5c'}"/>
 <circle cx="27" cy="58" r="5" fill="${skin}"/><circle cx="73" cy="58" r="5" fill="${skin}"/>
-<ellipse cx="50" cy="56" rx="23" ry="26" fill="${skin}"/>
-${front}${ex}${eyes}<path d="M49 60q-2 5 1 6" stroke="${line}" stroke-width="1.6" fill="none" opacity=".5" stroke-linecap="round"/>${beard}${mouth}${gl}</g>${hat}</svg>`;
+${cut?`<ellipse cx="50" cy="57" rx="27" ry="24" fill="${skin}"/>`:`<ellipse cx="50" cy="56" rx="23" ry="26" fill="${skin}"/>`}
+${front}${ex}${eyes}${cut?'':`<path d="M49 60q-2 5 1 6" stroke="${line}" stroke-width="1.6" fill="none" opacity=".5" stroke-linecap="round"/>`}${beard}${mouth}${gl}</g></g>${cut?`<g filter="url(#${id}c)">${hat}</g>`:hat}</svg>`;
+}
+
+// Blocky: the same choices drawn as chunky pixels on a 10 by 10 grid.
+function blockySVG(f,t){
+  const skin=FSKIN[f.k],hc=FHAIRC[f.c],bg=FBG[f.bg],px=[];
+  const P=(x,y,c,w=1,h=1,op)=>px.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"${op?` opacity="${op}"`:''}/>`);
+  const shade='rgba(0,0,0,.18)';
+  P(0,0,bg,10,10);P(2,9,f.k>=4&&f.k<6?'#e8e1d4':'#3b4a5c',6,1);
+  // hair behind
+  if(f.h===6){P(1,3,hc,1,6);P(8,3,hc,1,6)}
+  if(f.h===4){P(1,1,hc,8,2);P(1,3,hc,1,3);P(8,3,hc,1,3)}
+  P(2,2,skin,6,7);P(2,8,shade,6,1);
+  // hair on top
+  const top=()=>{P(2,2,hc,6,1);P(2,3,hc,1,1);P(7,3,hc,1,1)};
+  switch(f.h){
+    case 0:break;
+    case 2:P(2,2,hc,6,1,.6);break;
+    case 3:top();P(2,1,hc,1,1);P(4,1,hc,2,1);P(7,1,hc,1,1);break;
+    case 4:P(2,2,hc,6,1);break;
+    case 5:top();P(2,4,hc,1,3);P(7,4,hc,1,3);break;
+    case 6:top();P(2,4,hc,1,4);P(7,4,hc,1,4);break;
+    case 7:top();P(8,3,hc,1,4);break;
+    case 8:top();P(4,0,hc,2,2);break;
+    case 9:P(4,0,hc,2,3);break;
+    case 10:top();P(2,1,hc,1,1);P(4,1,hc,1,1);P(6,1,hc,1,1);break;
+    case 11:top();P(1,4,hc,1,2);P(8,4,hc,1,2);break;
+    case 12:top();P(3,1,hc,4,1);P(5,0,hc,2,1);break;
+    case 13:top();P(2,3,hc,3,1);break;
+    case 14:top();P(4,1,'#ff5a8a',2,1);break;
+    default:top();
+  }
+  // eyes
+  const E=(x,y,c)=>P(x,y,c);
+  switch(f.e){
+    case 1:E(3,4,'#1d1d1d');E(6,4,'#1d1d1d');break;
+    case 2:P(3,5,'#1d1d1d',1,1,.55);P(6,5,'#1d1d1d',1,1,.55);break;
+    case 3:E(3,5,'#1d1d1d');P(6,5,'#1d1d1d',1,1,.4);break;
+    case 4:E(3,5,'#fff');E(6,5,'#fff');P(3.5,5,'#1d1d1d',.5,1);P(6.5,5,'#1d1d1d',.5,1);break;
+    case 5:E(3,5,'#1d1d1d');E(6,5,'#1d1d1d');P(2,4,'#1d1d1d',1,1,.6);P(7,4,'#1d1d1d',1,1,.6);break;
+    case 7:E(3,5,'#ffc531');E(6,5,'#ffc531');break;
+    default:E(3,5,'#1d1d1d');E(6,5,'#1d1d1d');
+  }
+  if(f.x===1){P(2,6,'#ff6b6b',1,1,.45);P(7,6,'#ff6b6b',1,1,.45)}
+  if(f.x===2){P(3,6,'#8a4a2a',1,1,.4);P(6,6,'#8a4a2a',1,1,.4)}
+  if(f.x===3){P(1,6,'#ffd34d');P(8,6,'#ffd34d')}
+  if(f.x===4){P(2,5,'#e33',1,2,.8);P(7,5,'#e33',1,2,.8)}
+  const bc=f.h===0?'#4a3a30':hc;
+  if(f.b===3){P(2,6,bc,1,3);P(7,6,bc,1,3);P(3,7,bc,4,2)}
+  if(f.b===5)P(2,7,bc,6,2,.35);
+  if(f.b===1||f.b===2)P(3,6,bc,4,1);
+  if(f.b===2){P(2,7,bc);P(7,7,bc)}
+  if(f.b===4){P(4,8,bc,2,1);P(3,6,bc,4,1,.8)}
+  // mouth
+  const M='#5a1a1a';
+  switch(f.m){
+    case 1:P(3,7,M,4,1);P(4,7,'#fff',2,1);break;
+    case 2:P(4,7,M,2,1);P(4,8,M,2,.6);break;
+    case 3:P(4,7,M,2,1);P(6,6.5,M,1,.5);break;
+    case 4:P(3,7,M,4,1);P(4,8,'#e0567a',1,1);break;
+    case 5:P(3,7.3,M,4,.5);break;
+    case 6:P(4,7,M,2,.6);P(3,7.5,M,1,.5);P(6,7.5,M,1,.5);break;
+    default:P(4,7,M,2,1);P(3,6.5,M,1,.5);P(6,6.5,M,1,.5);
+  }
+  // glasses
+  const G={1:['#bfe3ff',.5,'#2a2a2a'],2:['#bfe3ff',.5,'#2a2a2a'],3:['#111',1,'#111'],4:['#5a3a12',.85,'#c9a227'],5:['#ff5fb0',1,'#b0206e'],6:['#e8364f',1,'#8a1020'],8:['#19d3ff',.85,'#19d3ff']}[f.g];
+  if(G){P(3,5,G[0],1,1,G[1]);P(6,5,G[0],1,1,G[1]);P(4,5,G[2],2,.35);P(2,5,G[2],1,.35);P(7,5,G[2],1,.35);if(f.g===8)P(2,5,G[0],6,1,.85)}
+  if(f.g===7){P(6,5,'#fff',1,1,.4);P(6,6,'#c9a227',.3,2)}
+  // hats
+  const H={
+    1:()=>{P(2,1,'#9aa3ad',6,2);P(2,2,'#6f7882',6,1);P(1,0,'#f3ead2',1,2);P(8,0,'#f3ead2',1,2)},
+    2:()=>{P(2,1,'#f2c230',6,1);P(2,0,'#f2c230');P(4,0,'#f2c230',2,1);P(7,0,'#f2c230');P(4,1,'#e0304a',2,1)},
+    3:()=>{P(3,0,'#1b1b1b',4,2);P(3,1,'#a3202e',4,.5);P(1,2,'#1b1b1b',8,1)},
+    4:()=>{P(3,1,'#a06a35',4,1);P(0,2,'#8a5a2b',10,1)},
+    5:()=>{P(2,1,'#e2455a',6,2);P(4,0,'#fff',2,1)},
+    6:()=>{P(2,1,'#2f6fd6',6,2);P(8,2,'#2256a8',2,1)},
+    7:()=>{P(4,0,'#7c4dff',2,1);P(3,1,'#7c4dff',4,1);P(5,0,'#ff5a8a')},
+    8:()=>{P(2,0,'#fff',6,3)},
+    9:()=>{P(1,1,'#1d1d1d',8,2);P(4,1,'#fff',2,1)},
+    10:()=>{P(4,0,'#5b2fb0',2,1);P(3,1,'#5b2fb0',4,1);P(1,2,'#5b2fb0',8,1);P(5,1,'#ffd34d')},
+    11:()=>{[2,3,4,5,6,7].forEach((x,i)=>P(x,2,['#ff6f91','#ffd34d','#8fd16a'][i%3]))},
+    12:()=>{P(2,1,'#2a2a2a',6,1);P(1,4,'#e83e5c',1,2);P(8,4,'#e83e5c',1,2)},
+    13:()=>{P(2,0,'#d42a2a',5,2);P(2,2,'#fff',6,1);P(7,0,'#fff')},
+    14:()=>{P(1,1,'#1d1d1d',8,1);P(2,2,'#2b2b2b',6,1);P(8,2,'#ffd34d',1,2)},
+    15:()=>{P(2,1,'#ffd34d',6,2);P(2,1,'#e33',3,2);P(3,0,'#2fbf71',4,1)},
+    16:()=>{P(1,0,'#8a5a2b',1,2);P(8,0,'#8a5a2b',1,2);P(2,1,'#8a5a2b');P(7,1,'#8a5a2b');P(4,6,'#e33',2,1)},
+    17:()=>{P(5,0,'#2fa24a',3,1);P(3,1,'#2fa24a',5,1);P(2,2,'#d42a2a',6,1);P(8,0,'#ffd34d')},
+  }[t];
+  if(H)H();
+  return `<svg class="facesvg blocky" viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true">${px.join('')}</svg>`;
 }
