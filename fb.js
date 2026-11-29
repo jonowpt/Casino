@@ -19,6 +19,11 @@ async function boot() {
   await auth.authStateReady();
   if (!auth.currentUser) await A.signInAnonymously(auth);
   const uid = auth.currentUser.uid;
+  const ref = p => D.ref(db, p);
+  // Everything about a family (names, leaderboard, invites, alerts, stats) lives under f/{fid}.
+  // Only members can read or write it. Games stay at games/{code} so you can still play anyone with a code.
+  let fid = null;
+  const F = p => { if (!fid) throw new Error('nofam'); return `f/${fid}/${p}`; };
 
   const enc = o => ({ d: JSON.stringify(o), rev: o.rev || 0, updatedAt: Date.now() });
   const dec = v => (v && typeof v.d === 'string' ? JSON.parse(v.d) : null);
@@ -87,15 +92,16 @@ async function boot() {
 
   // Which look each phone uses, readable by the whole family so the picker can show favourites.
   async function saveSkin(o) {
-    try { await D.set(D.ref(db, `skins/${uid}`), o); } catch (e) {}
+    try { await D.set(ref(F(`skins/${uid}`)), o); } catch (e) {}
   }
   async function skinTally() {
-    const s = await D.get(D.ref(db, 'skins'));
+    const s = await D.get(ref(F('skins')));
     return Object.values(s.val() || {});
   }
 
   // Feedback from the family, written once per note. Jono reads them in the app or the Firebase console.
   async function sendFeedback(id, o) { await D.set(D.ref(db, `feedback/${id}`), o); }
+  async function isAdmin() { try { return (await D.get(ref(`admins/${uid}`))).val() === true; } catch (e) { return false; } }
   async function listFeedback() {
     const s = await D.get(D.query(D.ref(db, 'feedback'), D.orderByChild('at'), D.limitToLast(100)));
     return Object.values(s.val() || {});
@@ -103,12 +109,12 @@ async function boot() {
 
   // Family leaderboard: one record per finished game, written once.
   async function postResult(r) {
-    const ref = D.ref(db, `results/${r.gid}`);
-    try { await D.set(ref, { at: r.at, game: r.game, d: JSON.stringify(r) }); }
-    catch (e) { const s = await D.get(ref); if (!s.exists()) throw e; } // already saved by another phone is fine
+    const rr = ref(F(`results/${r.gid}`));
+    try { await D.set(rr, { at: r.at, game: r.game, d: JSON.stringify(r) }); }
+    catch (e) { const s = await D.get(rr); if (!s.exists()) throw e; } // already saved by another phone is fine
   }
   async function listResults() {
-    const s = await D.get(D.query(D.ref(db, 'results'), D.orderByChild('at'), D.limitToLast(400)));
+    const s = await D.get(D.query(ref(F('results')), D.orderByChild('at'), D.limitToLast(400)));
     return Object.values(s.val() || {}).map(v => { try { return JSON.parse(v.d); } catch (e) { return null; } });
   }
 
@@ -116,44 +122,87 @@ async function boot() {
   async function saveName(pid, name, was, face) {
     const o = { name, at: Date.now(), was: was || [] };
     if (face) o.face = face;
-    try { await D.set(D.ref(db, `names/${pid}`), o); } catch (e) {}
+    try { await D.set(ref(F(`names/${pid}`)), o); } catch (e) {}
   }
   async function listNames() {
-    const s = await D.get(D.ref(db, 'names'));
+    const s = await D.get(ref(F('names')));
     return s.val() || {};
   }
 
   // Usage, for a dashboard later: app sessions (open to close) and every game started (finished or not).
   async function logSession(sid, o) {
-    try { await D.set(D.ref(db, `sessions/${sid}`), o); } catch (e) {}
+    try { await D.set(ref(F(`sessions/${sid}`)), o); } catch (e) {}
   }
   async function logStart(gid, o) {
-    try { await D.set(D.ref(db, `starts/${gid}`), o); } catch (e) {}
+    try { await D.set(ref(F(`starts/${gid}`)), o); } catch (e) {}
   }
 
   // Family stats for Jono: recent starts and sessions.
   async function listRecent(path, by) {
-    const s = await D.get(D.query(D.ref(db, path), D.orderByChild(by), D.limitToLast(800)));
+    const s = await D.get(D.query(ref(F(path)), D.orderByChild(by), D.limitToLast(800)));
     return Object.entries(s.val() || {}).map(([k, v]) => ({ id: k, ...v }));
   }
 
   // Turn alerts: each phone's push subscription, so other players can poke it when it's their turn.
-  async function savePush(sub, pid) { await D.set(D.ref(db, `push/${uid}`), { sub: JSON.stringify(sub), at: Date.now(), ...(pid ? { pid } : {}) }); }
+  async function savePush(sub, pid) { await D.set(ref(F(`push/${uid}`)), { sub: JSON.stringify(sub), at: Date.now(), ...(pid ? { pid } : {}) }); }
   // Link this phone's alerts to its player, even if alerts were switched on before invites existed.
-  async function tagPush(pid) { try { const r = D.ref(db, `push/${uid}`); const s = await D.get(r); if (s.exists() && s.val().pid !== pid) await D.update(r, { pid }); } catch (e) {} }
+  async function tagPush(pid) { try { const r = ref(F(`push/${uid}`)); const s = await D.get(r); if (s.exists() && s.val().pid !== pid) await D.update(r, { pid }); } catch (e) {} }
   // Every phone a person has alerts on (one person can have more than one phone).
-  async function pushFor(pid) { const s = await D.get(D.query(D.ref(db, 'push'), D.orderByChild('pid'), D.equalTo(pid))); return Object.values(s.val() || {}); }
+  async function pushFor(pid) { const s = await D.get(D.query(ref(F('push')), D.orderByChild('pid'), D.equalTo(pid))); return Object.values(s.val() || {}); }
 
   // Invites: invites/{pid}/{code} = {from, fpid, game, at}. The invited person sees them on their home screen.
-  async function sendInvite(pid, code, o) { await D.set(D.ref(db, `invites/${pid}/${code}`), o); }
-  async function myInvites(pid) { const s = await D.get(D.ref(db, `invites/${pid}`)); return s.val() || {}; }
-  function watchInvites(pid, cb) { return D.onValue(D.ref(db, `invites/${pid}`), () => cb(), () => {}); }
+  async function sendInvite(pid, code, o) { await D.set(ref(F(`invites/${pid}/${code}`)), o); }
+  async function myInvites(pid) { const s = await D.get(ref(F(`invites/${pid}`))); return s.val() || {}; }
+  function watchInvites(pid, cb) { return D.onValue(ref(F(`invites/${pid}`)), () => cb(), () => {}); }
   async function deleteGame(code) { await D.remove(D.ref(db, `games/${code}`)); try { await D.remove(D.ref(db, `users/${uid}/games/${code}`)); } catch (e) {} }
-  async function dropInvite(pid, code) { try { await D.remove(D.ref(db, `invites/${pid}/${code}`)); } catch (e) {} }
-  async function removePush() { try { await D.remove(D.ref(db, `push/${uid}`)); } catch (e) {} }
-  async function getPush(u) { const s = await D.get(D.ref(db, `push/${u}`)); return s.val(); }
+  async function dropInvite(pid, code) { try { await D.remove(ref(F(`invites/${pid}/${code}`))); } catch (e) {} }
+  async function removePush() { try { await D.remove(ref(F(`push/${uid}`))); } catch (e) {} }
+  async function getPush(u) { const s = await D.get(ref(F(`push/${u}`))); return s.val(); }
 
-  return { uid, doc, listRecent, savePush, removePush, getPush, pushFor, tagPush, sendInvite, myInvites, dropInvite, watchInvites, deleteGame, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
+  // Families. fams/{fid} = {name, code, owner, at, m: {uid: {pid, at, code}}}; codes/{CODE} = fid.
+  const FCH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const famCode = () => Array.from({ length: 6 }, () => FCH[Math.floor(Math.random() * FCH.length)]).join('');
+  const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  function setFam(id) { fid = id || null; }
+  async function famCreate(name, pid) {
+    for (let i = 0; i < 5; i++) {
+      const id = 'g' + rid(), code = famCode(), at = Date.now();
+      const m = { at, code }; if (pid) m.pid = pid;
+      try {
+        await D.update(D.ref(db), { [`fams/${id}`]: { name, code, owner: uid, at, m: { [uid]: m } }, [`codes/${code}`]: id });
+        return { id, name, code, owner: uid, n: 1 };
+      } catch (e) { if (i === 4) throw e; } // code already taken: try another
+    }
+  }
+  async function famJoin(code, pid) {
+    const s = await D.get(ref(`codes/${code}`));
+    if (!s.exists()) return null;
+    const id = s.val(), m = { at: Date.now(), code }; if (pid) m.pid = pid;
+    await D.set(ref(`fams/${id}/m/${uid}`), m);
+    return famInfo(id);
+  }
+  async function famInfo(id) {
+    const v = (await D.get(ref(`fams/${id}`))).val();
+    if (!v || !v.m || !v.m[uid]) return null;
+    return { id, name: v.name, code: v.code, owner: v.owner, n: Object.keys(v.m).length };
+  }
+  async function famTag(pid) { if (fid && pid) try { await D.update(ref(`fams/${fid}/m/${uid}`), { pid }); } catch (e) {} }
+  async function famLeave() { if (fid) await D.remove(ref(`fams/${fid}/m/${uid}`)); fid = null; }
+  // One time: the old shared leaderboard (from before families) copied into this family.
+  async function oldData() {
+    const get = async p => { try { return (await D.get(ref(p))).val() || {}; } catch (e) { return {}; } };
+    const [results, names, starts] = await Promise.all([get('results'), get('names'), get('starts')]);
+    return { results, names, starts };
+  }
+  async function bringOld(o) {
+    const up = {};
+    for (const [k, v] of Object.entries(o.results || {})) up[F(`results/${k}`)] = v;
+    for (const [k, v] of Object.entries(o.names || {})) up[F(`names/${k}`)] = v;
+    for (const [k, v] of Object.entries(o.starts || {})) up[F(`starts/${k}`)] = v;
+    if (Object.keys(up).length) await D.update(D.ref(db), up);
+  }
+
+  return { uid, setFam, famCreate, famJoin, famInfo, famTag, famLeave, oldData, bringOld, isAdmin, doc, listRecent, savePush, removePush, getPush, pushFor, tagPush, sendInvite, myInvites, dropInvite, watchInvites, deleteGame, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });

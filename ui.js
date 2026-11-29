@@ -54,7 +54,7 @@ function keepStorage(){try{navigator.storage&&navigator.storage.persist&&navigat
 function saveProf(){
   try{localStorage.setItem('casino-profile',JSON.stringify(prof))}catch(e){}
   if(ON.db&&ON.db.saveProfile)ON.db.saveProfile({name:prof.name,pid:prof.pid,stats:prof.stats});
-  if(ON.db&&ON.db.saveName)ON.db.saveName(prof.pid,prof.name,prof.was||[],prof.face);
+  if(ON.famOK&&ON.db.saveName)ON.db.saveName(prof.pid,prof.name,prof.was||[],prof.face);
   people=null;
 }
 // New profile (or a rename, which keeps the same id). Pass pid to take over an existing family profile on this phone.
@@ -244,7 +244,7 @@ const pushLost=()=>pushCan()&&cfg.alerts===true&&Notification.permission!=='gran
 let pushMsg='';
 const b64k=s=>{const p=(s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(p),c=>c.charCodeAt(0))};
 async function pushSubscribe(ask){
-  if(!pushCan()||!ON.db||!ON.db.savePush)return false;
+  if(!pushCan()||!ON.famOK||!ON.db.savePush)return false;
   if(ask){const p=await Notification.requestPermission();if(p!=='granted'){pushMsg=p==='denied'?'Notifications are blocked for Cartas. Allow them in your phone\'s settings, then try again.':'';return false}}
   else if(Notification.permission!=='granted')return false;
   const reg=await navigator.serviceWorker.ready;
@@ -293,11 +293,11 @@ ON.invites=[];ON.invited={};
 // Live: an invite shows up on the home screen the moment it's sent, no need to reopen the app.
 let invWatch=null;
 function watchInvites(){
-  if(!ON.ready||!prof||!ON.db.watchInvites||invWatch===prof.pid)return;
+  if(!ON.famOK||!prof||!ON.db.watchInvites||invWatch===prof.pid)return;
   invWatch=prof.pid;try{ON.db.watchInvites(prof.pid,()=>loadInvites())}catch(e){invWatch=null}
 }
 async function loadInvites(){
-  if(!ON.ready||!prof||!ON.db.myInvites)return;watchInvites();
+  if(!ON.famOK||!prof||!ON.db.myInvites)return;watchInvites();
   try{
     const all=await ON.db.myInvites(prof.pid),keep=[];
     await Promise.all(Object.entries(all).map(async([code,v])=>{
@@ -315,7 +315,7 @@ function inviteBannerHTML(){
 }
 // Family you can invite to the game you're waiting in: everyone the app knows, minus you and whoever's already sitting.
 function invitePanelHTML(d){
-  if(!d||!ON.db.sendInvite||!d.seats.some(x=>!x.bot&&!x.uid))return '';
+  if(!d||!ON.famOK||!ON.db.sendInvite||!d.seats.some(x=>!x.bot&&!x.uid))return '';
   const seated=new Set(d.seats.map(x=>x.pid).filter(Boolean));
   const P=familyPeople().filter(p=>p.pid!==prof.pid&&!seated.has(p.pid)).sort((a,b)=>b.c-a.c||b.at-a.at).slice(0,10);
   if(!P.length)return '';
@@ -376,7 +376,7 @@ function autoResume(){
 /* ---------- family stats: Jono's view of how the app gets used ---------- */
 let statsData=null;
 function loadStats(){
-  if(!ON.db||!ON.db.listRecent){statsData={err:1};return}
+  if(!ON.famOK||!ON.db.listRecent){statsData={err:1};return}
   statsData={loading:1};
   Promise.all([ON.db.listResults(),ON.db.listRecent('starts','at'),ON.db.listRecent('sessions','start')])
     .then(([res,starts,sess])=>{statsData={res:res.filter(Boolean),starts,sess};if(sheet==='stats')render()})
@@ -409,6 +409,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [40,['Families! The leaderboard, invites and turn alerts are now private to your family. Join with the code your family sends you, under Settings or the Leaderboard tab.']],
   [39,['New face styles: Blocky (made of squares) and Cut-out (like paper). Find them under Style when you make your face.','New Pixel look for the whole app. Try it under Look in Settings.']],
   [38,['Make your own face! Tap your name at the top, then Make your face. Pick hair, glasses and hats, even a Viking helmet.','Everyone at the table now shows their face.']],
   [37,['Arrisca: tap Bot next to a player to switch them to Person, then Off. Play with 2, 3 or 4.','Casino with a partner: tap their build and the game tells you what to add.','Settings: tap the words on a row, not just the button.']],
@@ -472,11 +473,13 @@ function flushFeedback(){
 function sendFeedback(text){
   text=(text||'').trim().slice(0,1000);if(!text)return false;
   const id='f'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-  const d={at:Date.now(),text,name:prof?prof.name:'',pid:prof?prof.pid:'',game:S?(S.game||'casino'):cfg.game,screen,skin,v:APPV};
+  const d={at:Date.now(),text,name:prof?prof.name:'',pid:prof?prof.pid:'',game:S?(S.game||'casino'):cfg.game,screen,skin,v:APPV,fam:fam?fam.name:'',uid:ON.uid||''};
   const q=fbQueue();q.push({id,d});try{localStorage.setItem('cartas-fb-q',JSON.stringify(q.slice(-20)))}catch(e){}
   fbSendErr='';flushFeedback();return true;
 }
-const isOwner=()=>!!(prof&&/^jono/i.test(prof.name));
+// Feedback inbox: phones listed under admins/ in the console. Family stats: whoever started the family.
+const isOwner=()=>!!ON.admin;
+const famOwner=()=>!!(fam&&ON.famOK&&fam.owner===ON.uid);
 function feedbackSheetHTML(){
   if(isOwner()&&fbList===null&&ON.db&&ON.db.listFeedback){fbList=[];fbErr='';ON.db.listFeedback().then(r=>{fbList=r.sort((a,b)=>b.at-a.at);if(sheet==='feedback')render()}).catch(e=>{fbErr=(e&&(e.code||e.message))||'error';if(sheet==='feedback')render()})}
   const inbox=isOwner()?`<div class="panel"><h3>What the family said</h3>${fbList&&fbList.length?`<div class="rlist">${fbList.map(f=>`<div class="rrow fbrow"><span>${esc(f.text)}</span><small>${esc(f.name||'Someone')} · ${GNAME[f.game]||''} · ${ago(f.at)}</small></div>`).join('')}</div>`:`<p class="note">${fbErr?`Couldn't read the notes (${esc(fbErr)}). Check the feedback rules are pasted in the Firebase console.`:ON.db?'Nothing yet.':'Connect to the internet to read the notes.'}</p>`}</div>`:'';
@@ -495,7 +498,7 @@ function feedbackSheetHTML(){
 // A session runs from opening the app to putting it away; a gap of 30+ minutes starts a new one.
 let sess=null;
 function sessionPing(){
-  if(!prof||!ON.db||!ON.db.logSession)return;
+  if(!prof||!ON.famOK||!ON.db.logSession)return;
   const now=Date.now();
   if(!sess||now-sess.end>30*60000)sess={sid:'s'+Math.random().toString(36).slice(2,12)+now.toString(36),start:now,end:now};
   sess.end=now;
@@ -504,7 +507,7 @@ function sessionPing(){
 setInterval(()=>{if(!document.hidden)sessionPing()},60000);
 document.addEventListener('visibilitychange',()=>sessionPing());
 function logStart(){
-  if(!prof||!S||!ON.db||!ON.db.logStart)return;
+  if(!prof||!S||!ON.famOK||!ON.db.logStart)return;
   ON.db.logStart(S.gid,{at:Date.now(),game:S.game||'casino',pid:prof.pid,n:S.n,humans:S.humans.filter(Boolean).length,online:!!online});
 }
 
@@ -540,14 +543,14 @@ function postResult(){
   flushResults();
 }
 function flushResults(){
-  if(!ON.db||!ON.db.postResult)return;
+  if(!ON.famOK||!ON.db.postResult)return;
   const q=queueLoad();if(!q.length)return;
   Promise.all(q.map(r=>ON.db.postResult(r).then(()=>r.gid,()=>null))).then(done=>{
     const ok=new Set(done.filter(Boolean));queueSave(queueLoad().filter(r=>!ok.has(r.gid)));tallyAt=0;loadBoard(true);
   });
 }
 function loadBoard(force){
-  if(!ON.db||!ON.db.listResults||(!force&&Date.now()-boardAt<15000))return;boardAt=Date.now();loadNames();
+  if(!ON.famOK||!ON.db.listResults||(!force&&Date.now()-boardAt<15000))return;boardAt=Date.now();loadNames();
   ON.db.listResults().then(rows=>{people=null;
     const m=new Map(rows.filter(Boolean).map(r=>[r.gid,r]));queueLoad().forEach(r=>{if(!m.has(r.gid))m.set(r.gid,r)});
     board=[...m.values()].sort((a,b)=>a.at-b.at);try{localStorage.setItem('cartas-board',JSON.stringify(board.slice(-400)))}catch(e){}
@@ -559,7 +562,7 @@ let nameOverrides=null; // pid -> {name, at} from Firebase names/
 try{nameOverrides=JSON.parse(localStorage.getItem('cartas-names'))||{}}catch(e){nameOverrides={}}
 let people=null; // cache of familyPeople()
 function loadNames(){
-  if(!ON.db||!ON.db.listNames)return;
+  if(!ON.famOK||!ON.db.listNames)return;
   ON.db.listNames().then(m=>{nameOverrides=m||{};try{localStorage.setItem('cartas-names',JSON.stringify(nameOverrides))}catch(e){}people=null;
     if((homeTab==='board'&&screen==='setup')||!prof)render()}).catch(()=>{});
 }
@@ -568,7 +571,7 @@ function familyPeople(){
   if(people)return people;
   const P=new Map();
   const add=(pid,name,at,count)=>{const o=P.get(pid)||{pid,name,at:0,c:0};if(at>=o.at){o.name=name;o.at=at}o.c+=count;P.set(pid,o)};
-  allResults().forEach(r=>r.players.forEach(p=>{if(p.human&&p.pid)add(p.pid,p.name,r.at,1)}));
+  allResults().forEach(r=>(r&&r.players||[]).forEach(p=>{if(p.human&&p.pid)add(p.pid,p.name,r.at,1)}));
   Object.entries(nameOverrides||{}).forEach(([pid,v])=>{if(v&&v.name)add(pid,v.name,v.at||0,0)});
   if(prof)add(prof.pid,prof.name,Infinity,0);
   people=[...P.values()];return people;
@@ -624,9 +627,9 @@ function boardHTML(){
 /* ---------- skin tracking: which looks the family actually uses ---------- */
 // Each phone shares its current look and games finished per look under skins/{uid}. The picker shows the family tally.
 let skinTally=null,tallyAt=0;
-function shareSkin(){if(prof&&ON.db&&ON.db.saveSkin)ON.db.saveSkin({name:prof.name,skin,games:(prof.stats.skins||{}),at:Date.now()})}
+function shareSkin(){if(prof&&ON.famOK&&ON.db.saveSkin)ON.db.saveSkin({name:prof.name,skin,games:(prof.stats.skins||{}),at:Date.now()})}
 function loadTally(){
-  if(!ON.db||!ON.db.skinTally||Date.now()-tallyAt<20000)return;tallyAt=Date.now();
+  if(!ON.famOK||!ON.db.skinTally||Date.now()-tallyAt<20000)return;tallyAt=Date.now();
   ON.db.skinTally().then(rows=>{const t={};rows.forEach(r=>{if(!r)return;const o=t[r.skin]||(t[r.skin]={now:0,games:0});o.now++;
     Object.entries(r.games||{}).forEach(([k,n])=>{(t[k]||(t[k]={now:0,games:0})).games+=+n||0})});skinTally=t;if(showSkins||sheet==='settings')render()}).catch(()=>{});
 }
@@ -897,6 +900,7 @@ function faceSheetHTML(){
 function settingsSheetHTML(){
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
     <div class="profilehead"><button class="facebtn" data-act="face" aria-label="Make your face">${av(prof.name,'lg')}<span class="pen">✎</span></button><div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won on this phone</p></div></div>
+    ${famPanelHTML()}
     <div class="panel"><h3>Your face</h3><div class="seatrow"><span class="pos"><b>${prof.face?'Change your face':'Make your face'}</b>Hats, hair, sunglasses. Everyone sees it at the table</span><button class="btn" data-act="face">${prof.face?'Change':'Make'}</button></div></div>
     ${alertsPanel()}
     <div class="panel"><h3>Buzz on your turn</h3><div class="seg"><button data-act="buzz" data-v="1" aria-pressed="${cfg.buzz!==false}">On</button><button data-act="buzz" data-v="0" aria-pressed="${cfg.buzz===false}">Off</button></div>
@@ -904,7 +908,7 @@ function settingsSheetHTML(){
     <div class="panel"><h3>Win and lose animations</h3><div class="seg"><button data-act="party" data-v="1" aria-pressed="${cfg.party!==false}">On</button><button data-act="party" data-v="0" aria-pressed="${cfg.party===false}">Off</button></div>
       <p class="note">Cards bounce around when you win and fall off the table when you lose. Tap to skip.</p></div>
     ${lookPanel()}
-    ${isOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
+    ${famOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
     <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs, house rules, ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
     ${statsPanel()}${installPanel()}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
@@ -948,10 +952,10 @@ function setupHTML(){
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
-    ${turnBannerHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
+    ${turnBannerHTML()}${famPromptHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
     <div class="decks three">${gameCardHTML('casino')}${gameCardHTML('bisca')}${gameCardHTML('arrisca')}</div>
     <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
-    ${homeTab==='board'?boardHTML():body}
+    ${homeTab==='board'?(ON.famOK?boardHTML():famCardHTML()):(!local&&ON.ready&&!ON.famOK?famCardHTML():'')+body}
     <div class="dealbar"><button class="link" data-act="rules">How to play</button>${homeTab==='board'?'':cta}</div>
   </div>`;
 }
@@ -1180,11 +1184,91 @@ async function initOnline(){
   try{
     const fb=await window.fbReady;
     if(!fb){ON.unavailable=true;softRender();return}
-    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;watchInvites();if(prof&&fb.tagPush)fb.tagPush(prof.pid);shareSkin();flushResults();flushFeedback();sessionPing();
-    if(cfg.alerts)pushSubscribe(false).catch(()=>{});
-    if(prof)saveProf();
+    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;flushFeedback();
+    fb.isAdmin().then(v=>{ON.admin=v;if(v)softRender()});
+    if(fam){fb.setFam(fam.id);
+      try{const i=await fb.famInfo(fam.id);if(i){Object.assign(fam,i);saveFam();ON.famOK=true}else famGone()}
+      catch(e){if(/permission/i.test((e&&(e.code||e.message))||''))famGone();else ON.famOK=true}}
+    if(ON.famOK)famStart();
     softRender();loadMine();
   }catch(e){ON.unavailable=true;softRender()}
+}
+// ---- Families: leaderboard, names, invites and alerts are private to your family ----
+let fam=null;try{fam=JSON.parse(localStorage.getItem('cartas-fam')||'null')}catch(e){}
+function saveFam(){try{if(fam)localStorage.setItem('cartas-fam',JSON.stringify(fam));else localStorage.removeItem('cartas-fam')}catch(e){}}
+function famGone(){fam=null;saveFam();ON.famOK=false;if(ON.db)ON.db.setFam(null)}
+const FAM={msg:'',busy:false,old:null,ask:null,leave:false};
+function famStart(){
+  if(prof&&ON.db.tagPush)ON.db.tagPush(prof.pid);if(prof)ON.db.famTag(prof.pid);
+  watchInvites();shareSkin();flushResults();sessionPing();
+  if(cfg.alerts)pushSubscribe(false).catch(()=>{});
+  if(prof)saveProf();
+  loadNames();loadBoard(true);loadInvites();
+}
+// Fresh family state: forget the old family's names and board.
+function famReset(){nameOverrides={};try{localStorage.removeItem('cartas-names')}catch(e){}board=null;boardAt=0;people=null;statsData=null;invWatch=null;ON.invites=[]}
+async function famCreate(){
+  const n=((document.getElementById('fam-name')||{}).value||'').trim().slice(0,24);
+  if(!n){FAM.msg='Give your family a name first.';render();return}
+  FAM.busy=true;FAM.msg='';render();
+  try{
+    const f=await ON.db.famCreate(n,prof&&prof.pid);famReset();fam=f;saveFam();ON.db.setFam(f.id);ON.famOK=true;famStart();
+    // first family on the old shared board: offer to bring the old games across
+    const o=await ON.db.oldData();const games=Object.keys(o.results).length;
+    if(games&&prof&&o.names[prof.pid])FAM.old={o,games};
+  }catch(e){FAM.msg='Could not start the family ('+((e&&(e.code||e.message))||'error')+').'}
+  FAM.busy=false;render();
+}
+async function famJoinCode(code){
+  code=(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length!==6){FAM.msg='Family codes have 6 letters and numbers.';render();return false}
+  FAM.busy=true;FAM.msg='';render();
+  try{
+    const f=await ON.db.famJoin(code,prof&&prof.pid);
+    if(!f){FAM.msg='No family with that code. Check it and try again.';FAM.busy=false;render();return false}
+    famReset();fam=f;saveFam();ON.db.setFam(f.id);ON.famOK=true;famStart();
+    // same name already in this family under another id: ask before splitting their history
+    const m=await ON.db.listNames().catch(()=>({}));nameOverrides=m||{};people=null;
+    if(prof){const hit=Object.entries(nameOverrides).find(([id,v])=>id!==prof.pid&&v&&(nameKey(v.name)===nameKey(prof.name)||(v.was||[]).includes(nameKey(prof.name))));
+      if(hit)FAM.ask={pid:hit[0],name:hit[1].name}}
+  }catch(e){FAM.msg='Could not join ('+((e&&(e.code||e.message))||'error')+').'}
+  FAM.busy=false;render();return true;
+}
+async function famLeave(){
+  try{await ON.db.famLeave()}catch(e){}
+  famGone();famReset();FAM.leave=false;render();
+}
+function famShare(){
+  const url=location.origin+location.pathname+'?fam='+fam.code;
+  const text=`Join our family on Cartas! Code: ${fam.code}`;
+  if(navigator.share)navigator.share({title:'Cartas',text,url}).catch(()=>{});
+  else{try{navigator.clipboard.writeText(text+' '+url)}catch(e){}FAM.msg='Copied. Paste it to your family.';render()}
+}
+// Card shown wherever a family is needed but you're not in one yet.
+function famCardHTML(){
+  if(!ON.ready)return `<section class="tcard"><p class="note">${ON.unavailable?'Families need the internet. You can still play on this phone.':'Connecting...'}</p></section>`;
+  return `<section class="tcard famcard"><div class="tchead"><span class="kicker">Your family</span></div>
+    <p class="note">The leaderboard, invites and turn alerts are just for your family. Join with the code someone sent you, or start your own.</p>
+    <div class="joinrow"><input class="txt" id="fam-code" placeholder="Family code" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="Family code"><button class="btn primary" data-act="famjoin" ${FAM.busy?'disabled':''}>Join</button></div>
+    <div class="joinrow"><input class="txt" id="fam-name" placeholder="Family name, like The Williamses" maxlength="24" aria-label="Family name"><button class="btn" data-act="famnew" ${FAM.busy?'disabled':''}>Start</button></div>
+    ${FAM.msg?`<p class="note warn">${esc(FAM.msg)}</p>`:''}</section>`;
+}
+// After joining or starting: bring old games across, or "is that you?"
+function famPromptHTML(){
+  if(FAM.old)return `<section class="tcard famcard"><span class="kicker">Old games found</span><p>${FAM.old.games} ${FAM.old.games===1?'game':'games'} from before families. Bring them into ${esc(fam.name)} so the leaderboard keeps everyone's wins?</p>
+    <div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="famold" data-v="1" ${FAM.busy?'disabled':''}>Bring them over</button><button class="btn" data-act="famold" data-v="0">No thanks</button></div></section>`;
+  if(FAM.ask)return `<section class="tcard famcard"><span class="kicker">There's already a ${esc(FAM.ask.name)} in ${esc(fam.name)}</span><p>Is that you? Then your wins from other phones come with you.</p>
+    <div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="famme" data-v="1">Yes, that's me</button><button class="btn" data-act="famme" data-v="0">No, I'm someone else</button></div></section>`;
+  return '';
+}
+function famPanelHTML(){
+  if(!fam||!ON.famOK)return `<div class="panel"><h3>Family</h3>${famCardHTML()}</div>`;
+  return `<div class="panel"><h3>Family</h3>
+    <div class="seatrow"><span class="pos"><b>${esc(fam.name)}</b>${fam.n||1} ${fam.n===1?'phone':'phones'} joined${famOwner()?' · you started it':''}</span></div>
+    <div class="seatrow"><span class="pos"><b>Code: <span class="famcode">${esc(fam.code)}</span></b>Send it to family so they can join</span><button class="btn" data-act="famshare">Share</button></div>
+    ${FAM.msg?`<p class="note">${esc(FAM.msg)}</p>`:''}
+    <p class="note">Phone ID: <span class="famcode">${esc(ON.uid||'')}</span></p>
+    <div class="seatrow"><span class="pos"><b>Leave family</b>Your games on this phone stay. You stop seeing the family leaderboard.</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
 }
 async function loadMine(){
   if(!ON.ready)return;
@@ -1246,7 +1330,7 @@ async function joinOnline(raw,seatChoice){
       startIfFull(d);d.rev=(d.rev||0)+1;d.updatedAt=Date.now();return d;
     });
     if(!res.committed){ON.msg=fail==='taken'?'Someone just took that seat. Try again.':'Couldn\'t join. Try again.';ON.pick=null;render();return}
-    ON.db.track(code);if(ON.db.dropInvite)ON.db.dropInvite(prof.pid,code);
+    ON.db.track(code);if(ON.famOK&&ON.db.dropInvite)ON.db.dropInvite(prof.pid,code);
     ON.pick=null;S=null;attach(ref);
     if(res.data&&res.data.state)setTimeout(notifyTurn,4000);
   }catch(e){ON.msg=errMsg(e);ON.pick=null;render()}
@@ -1388,7 +1472,13 @@ app.addEventListener('click',e=>{
     case 'sweeps':cfg.sweeps=t.dataset.v==='1';saveCfg();break;
     case 'rules':showRules=true;break;
     case 'table':sheet='table';break;
-    case 'settings':sheet='settings';break;
+    case 'settings':sheet='settings';FAM.leave=false;break;
+    case 'famjoin':famJoinCode((document.getElementById('fam-code')||{}).value);return;
+    case 'famnew':famCreate();return;
+    case 'famshare':famShare();return;
+    case 'famleave':if(!FAM.leave){FAM.leave=true;break}famLeave();return;
+    case 'famold':{const o=FAM.old;if(t.dataset.v==='1'&&o){FAM.busy=true;render();ON.db.bringOld(o.o).then(()=>{FAM.old=null;FAM.busy=false;loadNames();loadBoard(true);render()},e=>{FAM.busy=false;FAM.msg='Could not bring them over ('+((e&&(e.code||e.message))||'error')+').';render()});return}FAM.old=null;break}
+    case 'famme':{const a=FAM.ask;FAM.ask=null;if(t.dataset.v==='1'&&a&&prof){prof.was=[...new Set([...(prof.was||[]),nameKey(prof.name)])].slice(-10);prof.pid=a.pid;saveProf();ON.db.famTag(a.pid);people=null}break}
     case 'face':faceDraft=Object.assign({},prof.face||genFace(prof.name));faceTab='h';sheet='face';break;
     case 'ftab':faceTab=t.dataset.v;break;
     case 'fpick':faceDraft[faceTab]=+t.dataset.v;break;
@@ -1480,8 +1570,11 @@ app.addEventListener('click',e=>{
 function start(){
   if(prof){cfg.nick=prof.name;cfg.seats[0].name=prof.name}
   const q=new URLSearchParams(location.search).get('join');
+  const fq=new URLSearchParams(location.search).get('fam');
   render();
-  initOnline().then(()=>{
+  initOnline().then(async()=>{
+    if(fq){history.replaceState(null,'',location.pathname);
+      if(ON.ready&&(!fam||fam.code!==fq.toUpperCase())){homeTab='board';await famJoinCode(fq)}}
     if(!q)return;
     history.replaceState(null,'',location.pathname);
     cfg.mode='online';saveCfg();

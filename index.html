@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Cartas">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Silkscreen:wght@400;700&family=Mountains+of+Christmas:wght@700&family=IM+Fell+English&family=Orbitron:wght@500;700&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=39">
+<link rel="stylesheet" href="app.css?v=40">
 </head>
 <body>
 <div class="shade" aria-hidden="true"></div>
@@ -23,22 +23,24 @@
 <div class="app" id="app"></div>
 <button id="update" class="toast" hidden>New version ready · tap to refresh</button>
 <script>window.fbReady=new Promise(r=>window._fbResolve=r);</script>
-<script src="config.js?v=39"></script>
-<script src="logic.js?v=39"></script>
-<script src="bisca.js?v=39"></script>
-<script src="bisca-ui.js?v=39"></script>
-<script src="arrisca.js?v=39"></script>
-<script src="arrisca-ui.js?v=39"></script>
-<script src="fx.js?v=39"></script>
-<script src="celebrate.js?v=39"></script>
-<script src="faces.js?v=39"></script>
-<script src="ui.js?v=39"></script>
-<script type="module" src="fb.js?v=39"></script>
+<script src="config.js?v=40"></script>
+<script src="logic.js?v=40"></script>
+<script src="bisca.js?v=40"></script>
+<script src="bisca-ui.js?v=40"></script>
+<script src="arrisca.js?v=40"></script>
+<script src="arrisca-ui.js?v=40"></script>
+<script src="fx.js?v=40"></script>
+<script src="celebrate.js?v=40"></script>
+<script src="faces.js?v=40"></script>
+<script src="ui.js?v=40"></script>
+<script type="module" src="fb.js?v=40"></script>
 <script>
 // Updates: the service worker fetches new versions in the background; we offer a refresh when one is ready.
 if('serviceWorker' in navigator){
   const btn=document.getElementById('update');let refreshing=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;location.reload()}});
+  // only reload for an update: the first install also fires controllerchange, and a reload then would eat ?join= and ?fam= links
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!refreshing){refreshing=true;location.reload()}});
   navigator.serviceWorker.register('sw.js').then(reg=>{
     const offer=w=>{btn.hidden=false;btn.onclick=()=>w.postMessage('skipWaiting')};
     if(reg.waiting&&navigator.serviceWorker.controller)offer(reg.waiting);

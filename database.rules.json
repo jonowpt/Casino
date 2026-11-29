@@ -4,63 +4,27 @@
       "$code": {
         ".read": "auth != null",
         ".write": "auth != null && $code.matches(/^[A-Z]{4}$/)",
-        "d": { ".validate": "newData.isString() && newData.val().length < 30000" },
-        "rev": { ".validate": "newData.isNumber()" },
-        "updatedAt": { ".validate": "newData.isNumber()" },
-        "$other": { ".validate": false }
+        "d": {
+          ".validate": "newData.isString() && newData.val().length < 30000"
+        },
+        "rev": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "presence": {
       "$code": {
         ".read": "auth != null",
-        "$uid": { ".write": "auth != null && auth.uid === $uid", ".validate": "newData.isNumber()" }
-      }
-    },
-    "skins": {
-      ".read": "auth != null",
-      "$uid": {
-        ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['skin']) && newData.child('skin').isString() && newData.child('skin').val().length < 20"
-      }
-    },
-    "invites": {
-      "$pid": {
-        ".read": "auth != null",
-        "$code": {
-          ".write": "auth != null && $code.matches(/^[A-Z]{4}$/)",
-          ".validate": "newData.hasChildren(['from', 'game', 'at']) && newData.child('from').isString() && newData.child('from').val().length <= 12 && newData.child('game').isString() && newData.child('game').val().length < 12 && newData.child('at').isNumber()"
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isNumber()"
         }
-      }
-    },
-    "results": {
-      ".read": "auth != null",
-      ".indexOn": ["at"],
-      "$gid": {
-        ".write": "auth != null && !data.exists() && $gid.matches(/^[a-z0-9]{3,16}$/)",
-        ".validate": "newData.hasChildren(['at', 'game', 'd']) && newData.child('at').isNumber() && newData.child('d').isString() && newData.child('d').val().length < 4000"
-      }
-    },
-    "names": {
-      ".read": "auth != null",
-      "$pid": {
-        ".write": "auth != null && $pid.matches(/^p[a-z0-9]{6,20}$/)",
-        ".validate": "newData.hasChildren(['name', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 12 && newData.child('at').isNumber()"
-      }
-    },
-    "sessions": {
-      ".read": "auth != null",
-      ".indexOn": ["start"],
-      "$sid": {
-        ".write": "auth != null && $sid.matches(/^s[a-z0-9]{6,30}$/)",
-        ".validate": "newData.hasChildren(['pid', 'start', 'end']) && newData.child('start').isNumber() && newData.child('end').isNumber()"
-      }
-    },
-    "starts": {
-      ".read": "auth != null",
-      ".indexOn": ["at"],
-      "$gid": {
-        ".write": "auth != null && !data.exists() && $gid.matches(/^[a-z0-9]{3,16}$/)",
-        ".validate": "newData.hasChildren(['at', 'game']) && newData.child('at').isNumber()"
       }
     },
     "react": {
@@ -72,25 +36,134 @@
         }
       }
     },
-    "push": {
-      ".read": "auth != null",
-      ".indexOn": ["pid"],
+    "users": {
       "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "codes": {
+      "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['sub', 'at']) && newData.child('sub').isString() && newData.child('sub').val().length < 2000 && newData.child('at').isNumber()"
+        ".write": "auth != null && !data.exists() && newData.isString() && newData.parent().parent().child('fams/'+newData.val()+'/owner').val() === auth.uid",
+        ".validate": "$code.matches(/^[A-Z2-9]{6}$/) && newData.isString()"
+      }
+    },
+    "fams": {
+      "$fid": {
+        ".read": "auth != null && data.child('m/'+auth.uid).exists()",
+        ".write": "auth != null && $fid.matches(/^g[a-z0-9]{8,30}$/) && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.exists() && data.child('owner').val() === auth.uid && newData.exists()))",
+        ".validate": "newData.hasChildren(['name', 'code', 'owner', 'at'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+        },
+        "code": {
+          ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val())"
+        },
+        "owner": {
+          ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val())"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "m": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || newData.child('code').val() === root.child('fams/'+$fid+'/code').val())",
+            ".validate": "newData.hasChildren(['at', 'code']) && newData.child('at').isNumber()",
+            "pid": {
+              ".validate": "newData.isString() && newData.val().matches(/^p[a-z0-9]{6,20}$/)"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "f": {
+      "$fid": {
+        ".read": "auth != null && root.child('fams/'+$fid+'/m/'+auth.uid).exists()",
+        "skins": {
+          "$uid": {
+            ".write": "auth != null && root.child('fams/'+$fid+'/m/'+auth.uid).exists() && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['skin']) && newData.child('skin').isString() && newData.child('skin').val().length < 20"
+          }
+        },
+        "invites": {
+          "$pid": {
+            "$code": {
+              ".write": "auth != null && root.child('fams/'+$fid+'/m/'+auth.uid).exists() && $code.matches(/^[A-Z]{4}$/)",
+              ".validate": "newData.hasChildren(['from', 'game', 'at']) && newData.child('from').isString() && newData.child('from').val().length <= 12 && newData.child('game').isString() && newData.child('game').val().length < 12 && newData.child('at').isNumber()"
+            }
+          }
+        },
+        "results": {
+          ".indexOn": [
+            "at"
+          ],
+          "$gid": {
+            ".write": "auth != null && root.child('fams/'+$fid+'/m/'+auth.uid).exists() && !data.exists() && $gid.matches(/^[a-z0-9]{3,16}$/)",
+            ".validate": "newData.hasChildren(['at', 'game', 'd']) && newData.child('at').isNumber() && newData.child('d').isString() && newData.child('d').val().length < 4000"
+          }
+        },
+        "names": {
+          "$pid": {
+            ".write": "auth != null && root.child('fams/'+$fid+'/m/'+auth.uid).exists() && $pid.matches(/^p[a-z0-9]{6,20}$/)",
+            ".validate": "newData.hasChildren(['name', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 12 && newData.child('at').isNumber()"
+          }
+        },
+        "sessions": {
+          ".indexOn": [
+            "start"
+          ],
+          "$sid": {
+            ".write": "auth != null && root.child('fams/'+$fid+'/m/'+auth.uid).exists() && $sid.matches(/^s[a-z0-9]{6,30}$/)",
+            ".validate": "newData.hasChildren(['pid', 'start', 'end']) && newData.child('start').isNumber() && newData.child('end').isNumber()"
+          }
+        },
+        "starts": {
+          ".indexOn": [
+            "at"
+          ],
+          "$gid": {
+            ".write": "auth != null && root.child('fams/'+$fid+'/m/'+auth.uid).exists() && !data.exists() && $gid.matches(/^[a-z0-9]{3,16}$/)",
+            ".validate": "newData.hasChildren(['at', 'game']) && newData.child('at').isNumber()"
+          }
+        },
+        "push": {
+          ".indexOn": [
+            "pid"
+          ],
+          "$uid": {
+            ".write": "auth != null && root.child('fams/'+$fid+'/m/'+auth.uid).exists() && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['sub', 'at']) && newData.child('sub').isString() && newData.child('sub').val().length < 2000 && newData.child('at').isNumber()"
+          }
+        }
       }
     },
     "feedback": {
-      ".read": "auth != null",
-      ".indexOn": ["at"],
+      ".read": "auth != null && root.child('admins/'+auth.uid).val() === true",
+      ".indexOn": [
+        "at"
+      ],
       "$id": {
         ".write": "auth != null && !data.exists() && $id.matches(/^f[a-z0-9]{6,30}$/)",
         ".validate": "newData.hasChildren(['at', 'text']) && newData.child('at').isNumber() && newData.child('text').isString() && newData.child('text').val().length <= 1000"
       }
     },
-    "users": {
-      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" }
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "results": {
+      ".read": "auth != null"
+    },
+    "names": {
+      ".read": "auth != null"
+    },
+    "starts": {
+      ".read": "auth != null"
     }
   }
 }

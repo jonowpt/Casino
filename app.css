@@ -1050,3 +1050,7 @@ body.fxend #app .overlay{visibility:hidden}
 .fxdust{position:fixed;width:0;height:0;z-index:70;pointer-events:none}
 .fxdust i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:rgba(235,225,205,.85);animation:dust .6s ease-out forwards;transform:rotate(var(--a)) translateX(4px)}
 @keyframes dust{to{transform:rotate(var(--a)) translateX(var(--d)) scale(.3);opacity:0}}
+.famcard .joinrow+.joinrow{margin-top:8px}
+.famcard p{margin:6px 0 10px}
+.famcode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em;user-select:all;word-break:break-all}
+#fam-name{text-transform:none;letter-spacing:normal}
