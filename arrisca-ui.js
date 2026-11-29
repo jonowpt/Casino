@@ -27,12 +27,11 @@ const aSeatIdx=n=>n===2?[0,2]:n===3?[0,1,3]:[0,1,2,3];
 function aSetupPanel(){
   const o=aOpts(),b=(act,v,t,on)=>`<button data-act="${act}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
   return `<div class="panel"><h3>Arrisca rules</h3>
-    ${cfg.mode!=='online'?`<div class="seg">${[2,3,4].map(n=>b('an',n,`${n} players`,o.n===n)).join('')}</div>`:''}
     <div class="seg">${b('agoal',200,'First to 200',o.target===200)}${b('agoal',100,'Quick game, to 100',o.target===100)}</div></div>`;
 }
 function aLocalNew(){
-  const o=aOpts(),seats=aSeatIdx(o.n).map(i=>cfg.seats[i]);
-  aNew({n:o.n,names:seats.map(s=>s.name),humans:seats.map(s=>s.human),target:o.target});
+  const o=aOpts(),seats=cIdx().map(i=>cfg.seats[i]);
+  aNew({n:seats.length,names:seats.map(s=>s.name),humans:seats.map(s=>s.human),target:o.target});
 }
 
 /* ---------- cards ---------- */

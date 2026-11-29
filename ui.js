@@ -408,6 +408,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [37,['Arrisca: tap Bot next to a player to switch them to Person, then Off. Play with 2, 3 or 4.','Casino with a partner: tap their build and the game tells you what to add.','Settings: tap the words on a row, not just the button.']],
   [36,['Casino: tap Bot next to a player to switch them to Person, then Off. Turn two off to play 1 on 1, or one off for 3 players.']],
   [34,['Casino with a partner: you can add to your partner\'s build even if you don\'t have the card to take it. They built it, so they can.','Casino: if both sides have the same number of cards, whoever has more spades gets the 3 points for cards too.']],
   [32,['Feedback now tells you if your note actually sent. If it\'s stuck on your phone, open Send feedback again to retry.']],
@@ -821,7 +822,7 @@ function gameCardHTML(id){
 function lineupHTML(){
   const bis=cfg.game==='bisca',bo=bOpts();
   let idx,roles;
-  if(cfg.game==='arrisca'){idx=aSeatIdx(aOpts().n);roles=idx.map((x,k)=>k?'Opponent':'You')}
+  if(cfg.game==='arrisca'){idx=[0,1,2,3];roles=idx.map((x,k)=>k?'Opponent':'You')}
   else if(bis&&bo.n===2){idx=[0,2];roles=['You','Opponent']}
   else if(bis){idx=[0,1,2,3];roles=['You','Opponent','Partner','Opponent']}
   else{idx=[0,1,2,3];const t=cTeams();roles=['You','Opponent',t?'Partner':'Opponent','Opponent']}
@@ -837,10 +838,10 @@ function lineupHTML(){
 const cIdx=()=>[0,1,2,3].filter(i=>!i||!cfg.seats[i].off);
 const cOne=()=>cIdx().length===2;
 const cTeams=()=>cIdx().length===4&&cfg.teams;
-const isC=()=>cfg.game!=='bisca'&&cfg.game!=='arrisca';
+const isC=()=>cfg.game!=='bisca';
 function rulesLine(){
   const h=hintCap(),ht=(h===0?'no hints':h<0?'unlimited hints':`${h} hints`)+(botLvl()===1?'':botLvl()===0?' · easy bots':' · hard bots');
-  if(cfg.game==='arrisca'){const o=aOpts(),n=cfg.mode==='online'?cfg.on.n:o.n;return [`${n} players`,`first to ${o.target}`,ht].join(' · ')}
+  if(cfg.game==='arrisca'){const o=aOpts(),n=cfg.mode==='online'?cfg.on.n:cIdx().length;return [`${n} players`,`first to ${o.target}`,ht].join(' · ')}
   if(cfg.game==='bisca'){const o=bOpts(),n=cfg.mode==='online'?cfg.on.n:o.n;
     return [n===4?'2 teams':'1 on 1',n===2?`${o.hs} cards`:'3 cards',o.swap2?'2 swaps trump':'no swapping',o.follow?'follow suit at the end':null,`first to ${o.matchTo}`,ht].filter(Boolean).join(' · ')}
   return [cfg.mode==='online'?null:cOne()?'1 on 1':cIdx().length===3?'3 players':(cfg.teams?'2 teams':'every player for themselves'),`to ${cfg.target}`,cfg.sweeps?'clarizas count':'no clariza points',ht].filter(Boolean).join(' · ');
@@ -849,10 +850,10 @@ function tableSheetHTML(){
   const bis=cfg.game==='bisca',bo=bOpts(),local=cfg.mode!=='online';
   let seats='';
   if(local){
-    const arr=cfg.game==='arrisca',an=aOpts().n;
-    const idx=arr?aSeatIdx(an):bis&&bo.n===2?[0,2]:[0,1,2,3];
-    const L=arr?idx.map(i=>['You','On your left',an===2?'Your opponent':'Across','On your right'][i]):bis&&bo.n===2?['You','Your opponent']:['You','On your left',(bis||cTeams())?'Across (partner)':'Across','On your right'];
-    const c=!arr&&!bis,canOff=cIdx().length>2;
+    const arr=cfg.game==='arrisca';
+    const idx=bis&&bo.n===2?[0,2]:[0,1,2,3];
+    const L=bis&&bo.n===2?['You','Your opponent']:['You','On your left',(bis||(!arr&&cTeams()))?'Across (partner)':'Across','On your right'];
+    const c=!bis,canOff=cIdx().length>2;
     seats=`<div class="panel"><h3>Names</h3>${idx.map((i,k)=>`<div class="seatrow"><label class="pos" for="seat-name-${i}"><b>${L[k]}</b>
         <input class="txt" id="seat-name-${i}" data-name="${i}" value="${esc(cfg.seats[i].name)}" maxlength="12" list="famnames"></label>
         ${i===0?'':(()=>{const st=cfg.seats[i],off=c&&st.off;return `<div class="seg"><button data-act="seat3" data-i="${i}" data-v="person" aria-pressed="${!off&&st.human}">Person</button><button data-act="seat3" data-i="${i}" data-v="bot" aria-pressed="${!off&&!st.human}">Bot</button>${c?`<button data-act="seat3" data-i="${i}" data-v="off" aria-pressed="${off}" ${off||canOff?'':'disabled'}>Off</button>`:''}</div>`})()}</div>`).join('')}
@@ -1051,10 +1052,13 @@ function gameHTML(){
       builds=selItems.length?buildOptions(p,selItems,hand,v).filter(o=>postOK(v,{type:'build',card:p,items:sel.items,V:o.V,owner:o.owner})):[];
       const trailOK=postOK(v,{type:'trail',card:p,items:[]});
       canDrop=!selItems.length&&trailOK;
+      const partnerBuild=()=>selItems.find(it=>it.type==='build'&&it.owner===partnerOf(v));
       if(hintNote)say=hintNote;
       else if(!selItems.length){
         say=trailOK?`Tap table cards to take or build with ${lbl(p)}, or drop it.`:`You own a build, so you can't drop. Take or build with ${lbl(p)}.`;
         if(!trailOK)warn=true;
+      }else if(!canTake&&!builds.length&&!isFace(p)&&partnerBuild()){
+        const b=partnerBuild();say=`Add cards that make ${b.value} to build on ${seatName(b.owner)}'s ${b.value}.`;
       }else if(!canTake&&!builds.length){
         warn=true;
         if(isFace(p))say=`${rn(p.r)}s only take other ${rn(p.r)}s.`;
@@ -1063,7 +1067,8 @@ function gameHTML(){
           const needKeep=own.some(b=>b.value===p.r)&&hand.filter(c=>c.r===p.r).length===1&&!sel.items.some(id=>own.find(b=>b.id===id&&b.value===p.r));
           say=needKeep?`Keep your ${rn(p.r)}: it's the card that takes your build.`:`Doesn't work. Takes must add up to ${p.r}; builds need a matching card in your hand.`;
         }
-      }else say=canTake?`Take ${selItems.length} with ${lbl(p)}${builds.length?', or build':''}.`:`Build with ${lbl(p)}.`;
+      }else{const fp=builds.find(o=>o.owner!=null);
+        say=canTake?`Take ${selItems.length} with ${lbl(p)}${builds.length?', or build':''}.`:fp?`Build ${fp.V} for ${seatName(fp.owner)}. It stays theirs to take.`:`Build with ${lbl(p)}.`;}
     }
     const dis=myTurn?'':'disabled';
     acts=`<div class="actions">
@@ -1328,6 +1333,8 @@ app.addEventListener('keydown',e=>{
 });
 const inviteURL=code=>location.origin+location.pathname+'?join='+encodeURIComponent(code||'');
 app.addEventListener('click',e=>{
+  const pr=e.target.closest('.seatrow>span.pos');
+  if(pr){const b=pr.parentElement.querySelector(':scope>button[data-act]');if(b&&!b.disabled){b.click();return}}
   const t=e.target.closest('[data-act],[data-hand],[data-item]');
   if(!t)return;
   if(t.dataset.hand){const id=t.dataset.hand;
@@ -1361,7 +1368,6 @@ app.addEventListener('click',e=>{
     case 'bfollow':cfg.bisca=Object.assign(bOpts(),{follow:t.dataset.v==='1'});saveCfg();break;
     case 'bmatch':cfg.bisca=Object.assign(bOpts(),{matchTo:+t.dataset.v});saveCfg();break;
     case 'agoal':cfg.arrisca=Object.assign(aOpts(),{target:+t.dataset.v});saveCfg();break;
-    case 'an':cfg.arrisca=Object.assign(aOpts(),{n:+t.dataset.v});saveCfg();break;
     case 'atarget':if(!isA()||S.need!=='target'||!S.choice.opts.includes(+t.dataset.v))return;humanMove({type:'target',to:+t.dataset.v});return;
     case 'aflip':if(!isA()||S.need!=='go')return;humanMove({type:'hit'});return;
     case 'astay':if(!isA()||S.need!=='go')return;humanMove({type:'stay'});return;

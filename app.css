@@ -478,6 +478,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
 .seatrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .seatrow .pos{font-size:13px;color:var(--muted)}
+.seatrow>span.pos{cursor:pointer}
 .seatrow .pos b{color:var(--text);display:block;font-size:15px}
 .seatrow input{width:100%;min-width:0}
 .seatrow .seg{flex-wrap:nowrap}
