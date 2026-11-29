@@ -16,6 +16,7 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 - High contrast skin: four colour deck (suit classes `s-S` etc. on every card), no handwriting font.
 - First-time tips: `TIPS` in ui.js, shown on your turn, stored in localStorage `cartas-tips`; reset from the rules sheet.
 - Arrisca: 94 card deck (0 to 12 with n copies of n, +2 to +10, x2, 3 each Freeze, Flip Three, Second Chance). Duplicate number busts unless you hold a Second Chance; seven different numbers ends the round with +15. First to 200. Engine resolves until a decision: `S.need` is `go` or `target`. Animations for bust, freeze, flip 3, saved, seven in `fxEvents` (fx.js). While `S.need==='target'` the action card shows face up beside the deck (`aPendHTML`, glowing); when it lands in a row it slams down (`fxSlam`: lift, swing over, drop, row shakes, dust, buzz). Cards just re-sorting in a row don't slam.
+- Casino partner builds: in teams you can raise or make a multiple on your partner's build using a value only they hold (`buildOptions(p,items,hand,seat)` returns `owner`; the move carries `owner`, the build becomes theirs). Bots and hints use `fairMoves` and never peek at the partner's hand. The Build button shows "for Name", so it does reveal which values your partner holds.
 - Casino shows a "Last hand!" banner and stamp once the deck is empty.
 - Buzz on your turn (`cfg.buzz`, settings): Android only, iPhones ignore `navigator.vibrate`.
 - Emoji reactions: 😀 button bottom right of the table, 8 emojis, 1.2s cooldown, flies from the sender's seat (`fxReact` in fx.js). Online they go through `react/{code}/{uid}` (one slot per phone, overwritten). No free text chat on purpose (kids).
@@ -41,7 +42,7 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 5. Commit and `git -c push.negotiate=true push origin HEAD:main`. Phones show "New version ready, tap to refresh".
 
 ## Game rules (house)
-- Casino: most cards 3, most spades 1, 10 of diamonds 2, 2 of spades 1, each ace 1 (11 per deal). Clarizas (sweeps) 1 each. Play to 31.
+- Casino: most cards 3 (tied on cards: most spades among the tied takes the 3 too), most spades 1, 10 of diamonds 2, 2 of spades 1, each ace 1 (11 per deal). Clarizas (sweeps) 1 each. Play to 31.
 - Bisca: ranks A 7 K J Q 6 5 4 3 2; points A 11, 7 10, K 4, J 3, Q 2. Switches: hand size 3/7/9, swap the 2 of trumps, must follow suit once stock is gone, games to win the match. 61+ wins 1 game, 91+ wins 2, all tricks wins 4, 60 all is a draw. Not yet confirmed against how the family plays.
 - Hints: Off / 3 / 5 / Unlimited per player per game (default 3); online, the creator's setting applies. Lives as a lightbulb in the top bar.
 

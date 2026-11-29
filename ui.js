@@ -206,12 +206,12 @@ const RULES=`
 <h3>On your turn, do one of these</h3>
 <ul>
 <li><b>Take</b>: capture table cards that match your card, or that add up to it. A 9 takes a 9, or a 5 and 4, or 6+3 and 9 all at once. Jacks, Queens and Kings only take their own rank.</li>
-<li><b>Build</b>: add your card to table cards to make a total you can capture next turn. Playing a 3 onto a 5 makes a build of 8, so you must hold an 8. You can also raise someone else's build, or make a multiple build (two lots of 8) that stays at 8.</li>
+<li><b>Build</b>: add your card to table cards to make a total you can capture next turn. Playing a 3 onto a 5 makes a build of 8, so you must hold an 8. You can also raise someone else's build, or make a multiple build (two lots of 8) that stays at 8. With a partner, you can build on their build using a card they hold: the build becomes theirs to take.</li>
 <li><b>Drop</b>: lay a card on the table. Not allowed while you own a build.</li>
 </ul>
 <h3>Scoring each deal</h3>
 <ul>
-<li>Most cards 3, most spades 1 (a tie scores nothing)</li>
+<li>Most cards 3, most spades 1. If cards are tied, most spades takes the 3 too. Any other tie scores nothing</li>
 <li>Menina 10♦ 2, 2♠ 1, each Ace 1</li>
 <li>That's 11 points a deal before clarizas</li>
 <li>Clariza (clearing the table) 1 each, on top of the 11. Doesn't count on the very last card of a deal</li>
@@ -407,6 +407,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [33,['Casino with a partner: you can add to your partner\'s build with a card they hold. The build becomes theirs to take.','Casino: if both sides have the same number of cards, whoever has more spades gets the 3 points for cards too.']],
   [32,['Feedback now tells you if your note actually sent. If it\'s stuck on your phone, open Send feedback again to retry.']],
   [31,['If your phone switches Turn alerts off, Cartas tells you on the home screen. One tap turns them back on.']],
   [30,['Arrisca: when you turn up Freeze, Flip Three or a Second Chance, you see the card. Pick someone and it slams down on them!']],
@@ -1034,7 +1035,7 @@ function gameHTML(){
     if(myTurn&&!p)say=hintNote||'Pick a card from your hand.';
     if(myTurn&&p){
       canTake=selItems.length>0&&checkCapture(p,selItems)&&postOK(v,{type:'capture',card:p,items:sel.items});
-      builds=selItems.length?buildOptions(p,selItems,hand).filter(o=>postOK(v,{type:'build',card:p,items:sel.items,V:o.V})):[];
+      builds=selItems.length?buildOptions(p,selItems,hand,v).filter(o=>postOK(v,{type:'build',card:p,items:sel.items,V:o.V,owner:o.owner})):[];
       const trailOK=postOK(v,{type:'trail',card:p,items:[]});
       canDrop=!selItems.length&&trailOK;
       if(hintNote)say=hintNote;
@@ -1055,7 +1056,7 @@ function gameHTML(){
     acts=`<div class="actions">
       ${(sel.card||sel.items.length)&&myTurn?`<button class="act act-hint" data-act="clear">${ICON.quit}<span>Clear</span></button>`:''}
       <button class="act act-drop" data-act="drop" ${canDrop?'':'disabled'}><span>Drop</span></button>
-      ${builds.length?builds.map(o=>`<button class="act act-build" data-act="build" data-v="${o.V}"><span>Build ${o.V}${o.multiple?' ×2':''}</span></button>`).join(''):`<button class="act act-build" disabled><span>Build</span></button>`}
+      ${builds.length?builds.map(o=>`<button class="act act-build" data-act="build" data-v="${o.V}"><span>Build ${o.V}${o.multiple?' ×2':''}${o.owner!=null?' for '+esc(seatName(o.owner)):''}</span></button>`).join(''):`<button class="act act-build" disabled><span>Build</span></button>`}
       <button class="act act-take" data-act="take" ${canTake?'':'disabled'}><span>Take</span></button>
     </div>`;
     const k=hand.length;
@@ -1393,7 +1394,7 @@ app.addEventListener('click',e=>{
     case 'leave':leaveOnline();return;
     case 'reveal':S.revealed=S.turn;resetSel();break;
     case 'take':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'capture',card:p,items:[...sel.items]});return}
-    case 'build':{const p=S.hands[v].find(c=>c.id===sel.card);const V=+t.dataset.v;const o=buildOptions(p,sel.items.map(id=>S.table.find(x=>x.id===id)),S.hands[v]).find(x=>x.V===V);humanMove({type:'build',card:p,items:[...sel.items],V,multiple:o.multiple});return}
+    case 'build':{const p=S.hands[v].find(c=>c.id===sel.card);const V=+t.dataset.v;const o=buildOptions(p,sel.items.map(id=>S.table.find(x=>x.id===id)),S.hands[v],v).find(x=>x.V===V);const bm={type:'build',card:p,items:[...sel.items],V,multiple:o.multiple};if(o.owner!=null)bm.owner=o.owner;humanMove(bm);return}
     case 'drop':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'trail',card:p,items:[]});return}
     case 'hints':cfg.hints=+t.dataset.v;saveCfg();break;
     case 'stats':sheet='stats';statsData=null;break;

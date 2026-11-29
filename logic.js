@@ -70,11 +70,16 @@ function checkCapture(p,items){
   }
   return groupCount(vals,p.r)>0;
 }
-function buildOptions(p,items,hand){
+// Partner play: building on your partner's build can lean on their hand. The new build is theirs then.
+const partnerOf=seat=>S&&S.teams?(seat+2)%4:-1;
+function buildOptions(p,items,hand,seat){
   if(isFace(p)||!items.length)return[];
   if(items.some(it=>it.type==='card'&&isFace(it.card)))return[];
   const rest=hand.filter(c=>c.id!==p.id&&!isFace(c));
-  const Vs=[...new Set(rest.map(c=>c.r))];
+  const mine=new Set(rest.map(c=>c.r));
+  const pt=seat==null?-1:partnerOf(seat);
+  const theirs=new Set(pt>=0&&items.some(it=>it.type==='build'&&it.owner===pt)?S.hands[pt].filter(c=>!isFace(c)).map(c=>c.r):[]);
+  const Vs=[...new Set([...mine,...theirs])].sort((a,b)=>a-b);
   const out=[];
   for(const V of Vs){
     let ok=true;const vals=[p.r];
@@ -87,7 +92,7 @@ function buildOptions(p,items,hand){
     }
     if(!ok)continue;
     const k=groupCount(vals,V);
-    if(k>0)out.push({V,multiple:k>1});
+    if(k>0)out.push(mine.has(V)?{V,multiple:k>1}:{V,multiple:k>1,owner:pt});
   }
   return out;
 }
@@ -97,7 +102,7 @@ function postOK(seat,m){
   const used=new Set(m.items);
   if(m.type==='trail'&&S.table.some(it=>it.type==='build'&&it.owner===seat))return false;
   const owned=S.table.filter(it=>it.type==='build'&&it.owner===seat&&!used.has(it.id)).map(b=>b.value);
-  if(m.type==='build')owned.push(m.V);
+  if(m.type==='build'&&(m.owner==null||m.owner===seat))owned.push(m.V);
   return owned.every(v=>hand.some(c=>c.r===v));
 }
 function legalMoves(seat){
@@ -107,7 +112,7 @@ function legalMoves(seat){
       const sel=[];for(let i=0;i<n;i++)if(mask&(1<<i))sel.push(T[i]);
       const ids=sel.map(x=>x.id);
       if(checkCapture(p,sel)){const m={type:'capture',card:p,items:ids};if(postOK(seat,m))out.push(m)}
-      for(const o of buildOptions(p,sel,hand)){const m={type:'build',card:p,items:ids,V:o.V,multiple:o.multiple};if(postOK(seat,m))out.push(m)}
+      for(const o of buildOptions(p,sel,hand,seat)){const m={type:'build',card:p,items:ids,V:o.V,multiple:o.multiple};if(o.owner!=null)m.owner=o.owner;if(postOK(seat,m))out.push(m)}
     }
     const t={type:'trail',card:p,items:[]};if(postOK(seat,t))out.push(t);
   }
@@ -133,9 +138,11 @@ function scoreMove(seat,m){
   if(!isFace(m.card))s-=1+(S.table.length===0?1.5:0);
   return s;
 }
+// Bots and hints never lean on the partner's hidden cards.
+const fairMoves=seat=>legalMoves(seat).filter(m=>m.owner==null);
 function bestMove(seat,noise=.6){
   let best=null,bs=-1e9;
-  for(const m of legalMoves(seat)){const s=scoreMove(seat,m)+Math.random()*noise;if(s>bs){bs=s;best=m}}
+  for(const m of fairMoves(seat)){const s=scoreMove(seat,m)+Math.random()*noise;if(s>bs){bs=s;best=m}}
   return best||{type:'trail',card:S.hands[seat][0],items:[]};
 }
 const descItem=it=>it.type==='card'?lbl(it.card):`a build of ${it.value}`;
@@ -154,8 +161,9 @@ function applyMove(seat,m){
   }else if(m.type==='build'){
     const cards=[...items.flatMap(itemCards),m.card];
     const mult=!!(m.multiple||items.some(it=>it.type==='build'&&it.multiple));
-    S.table.push({type:'build',id:'b'+(S.uid++),cards,value:m.V,owner:seat,multiple:mult});
-    addLog(`${who} built ${mult?'a multiple ':''}${m.V} with ${lbl(m.card)}.`);
+    const own=m.owner!=null&&m.owner===partnerOf(seat)?m.owner:seat;
+    S.table.push({type:'build',id:'b'+(S.uid++),cards,value:m.V,owner:own,multiple:mult});
+    addLog(`${who} built ${mult?'a multiple ':''}${m.V} with ${lbl(m.card)}${own!==seat?` for ${seatName(own)}`:''}.`);
   }else{
     S.table.push({type:'card',id:m.card.id,card:m.card});
     addLog(`${who} dropped ${lbl(m.card)}.`);
@@ -177,8 +185,11 @@ function endDeal(){
   const U=units(),rows=[];
   const award=(arr,p)=>{const mx=Math.max(...arr),w=arr.filter(x=>x===mx).length;return arr.map(x=>x===mx&&w===1?p:0)};
   const cnt=U.map(u=>S.piles[u].length);
-  rows.push({label:'Most cards',sub:'3 pts',detail:cnt,pts:award(cnt,3)});
   const sp=U.map(u=>S.piles[u].filter(c=>c.s==='S').length);
+  const cmx=Math.max(...cnt),tied=cnt.filter(x=>x===cmx).length>1;
+  // Tie on cards: whoever has the most spades (among the tied) takes the 3 as well.
+  const cpts=tied?(()=>{const sm=Math.max(...sp.filter((x,i)=>cnt[i]===cmx));const w=sp.filter((x,i)=>cnt[i]===cmx&&x===sm).length;return cnt.map((x,i)=>x===cmx&&sp[i]===sm&&w===1?3:0)})():award(cnt,3);
+  rows.push({label:'Most cards',sub:tied?'3 pts, tie to spades':'3 pts',detail:cnt,pts:cpts});
   rows.push({label:'Most spades',sub:'1 pt',detail:sp,pts:award(sp,1)});
   const has=(u,id)=>S.piles[u].some(c=>c.id===id);
   rows.push({label:'Menina 10♦',sub:'2 pts',detail:U.map(u=>has(u,'D10')?'✓':''),pts:U.map(u=>has(u,'D10')?2:0)});
@@ -229,9 +240,9 @@ function cExposure(seat,m){
   return e;
 }
 function casinoBot(seat,lvl){
-  if(lvl===0){const L=legalMoves(seat);if(L.length&&Math.random()<.45)return L[Math.floor(Math.random()*L.length)];return bestMove(seat,5)}
+  if(lvl===0){const L=fairMoves(seat);if(L.length&&Math.random()<.45)return L[Math.floor(Math.random()*L.length)];return bestMove(seat,5)}
   if(lvl!==2)return bestMove(seat);
   let best=null,bs=-1e9;
-  for(const m of legalMoves(seat)){const s=scoreMove(seat,m)-.8*cExposure(seat,m);if(s>bs){bs=s;best=m}}
+  for(const m of fairMoves(seat)){const s=scoreMove(seat,m)-.8*cExposure(seat,m);if(s>bs){bs=s;best=m}}
   return best||{type:'trail',card:S.hands[seat][0],items:[]};
 }
