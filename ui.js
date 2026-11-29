@@ -38,6 +38,7 @@ function migrate(c){
   return c;
 }
 try{cfg=migrate(JSON.parse(localStorage.getItem('casino-cfg')))}catch(e){cfg=migrate(null)}
+if(cfg.cn===2){cfg.seats[1].off=cfg.seats[3].off=true;delete cfg.cn}
 let prof=null;
 try{prof=JSON.parse(localStorage.getItem('casino-profile'))}catch(e){}
 if(!prof||typeof prof.name!=='string'||!prof.name)prof=null;
@@ -187,7 +188,7 @@ function viewerSeat(){
   return -1;
 }
 function baseSeat(){const v=viewerSeat();if(v>=0)return v;if(!online&&humanSeats().length>1&&S.humans[S.turn])return S.turn;return 0}
-function relPos(i){const n=S.n,r=(i-baseSeat()+n)%n;return n===2?(r?'t':'b'):['b','l','t','r'][r]}
+function relPos(i){const n=S.n,r=(i-baseSeat()+n)%n;return n===2?(r?'t':'b'):n===3?['b','l','r'][r]:['b','l','t','r'][r]}
 // In tight spots (score tab, score sheets with 3 or 4 players) drop family titles: Tia Lurdes reads as Lurdes.
 const tightName=n=>String(n).replace(/^(Avó|Avô|Tio|Tia|Sr\.?|Sra\.?|Dona|Primo|Prima)\s+(?=\S)/i,'');
 const shortLabel=u=>units().length>2?tightName(unitLabel(u)):unitLabel(u);
@@ -407,7 +408,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
-  [35,['Casino: you can now play 1 on 1 against a bot. Open the table settings and pick 1 on 1.']],
+  [36,['Casino: tap Bot next to a player to switch them to Person, then Off. Turn two off to play 1 on 1, or one off for 3 players.']],
   [34,['Casino with a partner: you can add to your partner\'s build even if you don\'t have the card to take it. They built it, so they can.','Casino: if both sides have the same number of cards, whoever has more spades gets the 3 points for cards too.']],
   [32,['Feedback now tells you if your note actually sent. If it\'s stuck on your phone, open Send feedback again to retry.']],
   [31,['If your phone switches Turn alerts off, Cartas tells you on the home screen. One tap turns them back on.']],
@@ -821,38 +822,45 @@ function lineupHTML(){
   const bis=cfg.game==='bisca',bo=bOpts();
   let idx,roles;
   if(cfg.game==='arrisca'){idx=aSeatIdx(aOpts().n);roles=idx.map((x,k)=>k?'Opponent':'You')}
-  else if((bis&&bo.n===2)||(!bis&&cOne())){idx=[0,2];roles=['You','Opponent']}
-  else{idx=[0,1,2,3];const t=bis||cfg.teams;roles=t?['You','Opponent','Partner','Opponent']:['You','Opponent','Opponent','Opponent']}
-  return `<ul class="lineup">${idx.map((i,k)=>{const st=cfg.seats[i];
-    return `<li class="${roles[k]==='Partner'||k===0?'ours':''}">${av(st.name)}<span class="ln"><b>${esc(st.name)}</b><small>${roles[k]}${i?` · ${st.human?'person':'bot'}`:''}</small></span>
-      ${i?`<button class="chip" data-act="human" data-i="${i}" data-v="${st.human?0:1}" aria-label="Make ${esc(st.name)} a ${st.human?'bot':'person'}">${st.human?'Person':'Bot'}</button>`:''}</li>`}).join('')}</ul>`;
+  else if(bis&&bo.n===2){idx=[0,2];roles=['You','Opponent']}
+  else if(bis){idx=[0,1,2,3];roles=['You','Opponent','Partner','Opponent']}
+  else{idx=[0,1,2,3];const t=cTeams();roles=['You','Opponent',t?'Partner':'Opponent','Opponent']}
+  const c=isC();
+  return `<ul class="lineup">${idx.map((i,k)=>{const st=cfg.seats[i],off=c&&i&&st.off;
+    const cur=off?'Off':st.human?'Person':'Bot';
+    // Casino seats cycle Bot, Person, Off. Can't switch off the last other player.
+    const next=!c?(st.human?'bot':'person'):cur==='Bot'?'person':cur==='Person'?(cIdx().length>2?'off':'bot'):'bot';
+    return `<li class="${off?'off':roles[k]==='Partner'||k===0?'ours':''}">${av(st.name)}<span class="ln"><b>${esc(st.name)}</b><small>${off?'Not playing':roles[k]+(i?` · ${st.human?'person':'bot'}`:'')}</small></span>
+      ${i?`<button class="chip" data-act="seat3" data-i="${i}" data-v="${next}" aria-label="Make ${esc(st.name)} ${next==='off'?'not play':'a '+next}">${cur}</button>`:''}</li>`}).join('')}</ul>`;
 }
-// Casino offline: 1 on 1 (you and the seat across) or four players.
-const cOne=()=>cfg.cn===2;
-const cIdx=()=>cOne()?[0,2]:[0,1,2,3];
+// Casino offline: any seat can be switched off, so 2, 3 or 4 play. Teams only with all four.
+const cIdx=()=>[0,1,2,3].filter(i=>!i||!cfg.seats[i].off);
+const cOne=()=>cIdx().length===2;
+const cTeams=()=>cIdx().length===4&&cfg.teams;
+const isC=()=>cfg.game!=='bisca'&&cfg.game!=='arrisca';
 function rulesLine(){
   const h=hintCap(),ht=(h===0?'no hints':h<0?'unlimited hints':`${h} hints`)+(botLvl()===1?'':botLvl()===0?' · easy bots':' · hard bots');
   if(cfg.game==='arrisca'){const o=aOpts(),n=cfg.mode==='online'?cfg.on.n:o.n;return [`${n} players`,`first to ${o.target}`,ht].join(' · ')}
   if(cfg.game==='bisca'){const o=bOpts(),n=cfg.mode==='online'?cfg.on.n:o.n;
     return [n===4?'2 teams':'1 on 1',n===2?`${o.hs} cards`:'3 cards',o.swap2?'2 swaps trump':'no swapping',o.follow?'follow suit at the end':null,`first to ${o.matchTo}`,ht].filter(Boolean).join(' · ')}
-  return [cfg.mode==='online'?null:cOne()?'1 on 1':(cfg.teams?'2 teams':'every player for themselves'),`to ${cfg.target}`,cfg.sweeps?'clarizas count':'no clariza points',ht].filter(Boolean).join(' · ');
+  return [cfg.mode==='online'?null:cOne()?'1 on 1':cIdx().length===3?'3 players':(cfg.teams?'2 teams':'every player for themselves'),`to ${cfg.target}`,cfg.sweeps?'clarizas count':'no clariza points',ht].filter(Boolean).join(' · ');
 }
 function tableSheetHTML(){
   const bis=cfg.game==='bisca',bo=bOpts(),local=cfg.mode!=='online';
   let seats='';
   if(local){
     const arr=cfg.game==='arrisca',an=aOpts().n;
-    const two=bis?bo.n===2:!arr&&cOne();
-    const idx=arr?aSeatIdx(an):two?[0,2]:[0,1,2,3];
-    const L=arr?idx.map(i=>['You','On your left',an===2?'Your opponent':'Across','On your right'][i]):two?['You','Your opponent']:['You','On your left',(bis||cfg.teams)?'Across (partner)':'Across','On your right'];
+    const idx=arr?aSeatIdx(an):bis&&bo.n===2?[0,2]:[0,1,2,3];
+    const L=arr?idx.map(i=>['You','On your left',an===2?'Your opponent':'Across','On your right'][i]):bis&&bo.n===2?['You','Your opponent']:['You','On your left',(bis||cTeams())?'Across (partner)':'Across','On your right'];
+    const c=!arr&&!bis,canOff=cIdx().length>2;
     seats=`<div class="panel"><h3>Names</h3>${idx.map((i,k)=>`<div class="seatrow"><label class="pos" for="seat-name-${i}"><b>${L[k]}</b>
         <input class="txt" id="seat-name-${i}" data-name="${i}" value="${esc(cfg.seats[i].name)}" maxlength="12" list="famnames"></label>
-        ${i===0?'':`<div class="seg"><button data-act="human" data-i="${i}" data-v="1" aria-pressed="${cfg.seats[i].human}">Person</button><button data-act="human" data-i="${i}" data-v="0" aria-pressed="${!cfg.seats[i].human}">Bot</button></div>`}</div>`).join('')}
+        ${i===0?'':(()=>{const st=cfg.seats[i],off=c&&st.off;return `<div class="seg"><button data-act="seat3" data-i="${i}" data-v="person" aria-pressed="${!off&&st.human}">Person</button><button data-act="seat3" data-i="${i}" data-v="bot" aria-pressed="${!off&&!st.human}">Bot</button>${c?`<button data-act="seat3" data-i="${i}" data-v="off" aria-pressed="${off}" ${off||canOff?'':'disabled'}>Off</button>`:''}</div>`})()}</div>`).join('')}
       <datalist id="famnames">${familyPeople().map(o=>`<option value="${esc(o.name)}">`).join('')}</datalist>
       <p class="note">Pick family names from the list so their wins land on the leaderboard. More than one person on this phone? Pass it round; each player's cards stay hidden until they tap to see them.</p></div>`;
   }
   const arr=cfg.game==='arrisca';
-  const teams=!bis&&!arr&&local?`<div class="panel"><h3>Players</h3><div class="seg"><button data-act="teams" data-v="2" aria-pressed="${cOne()}">1 on 1</button><button data-act="teams" data-v="1" aria-pressed="${!cOne()&&cfg.teams}">Two teams</button><button data-act="teams" data-v="0" aria-pressed="${!cOne()&&!cfg.teams}">Every player for themselves</button></div></div>`:'';
+  const teams=!bis&&!arr&&local?`${cIdx().length===4?`<div class="panel"><h3>Teams</h3><div class="seg"><button data-act="teams" data-v="1" aria-pressed="${cfg.teams}">Two teams</button><button data-act="teams" data-v="0" aria-pressed="${!cfg.teams}">Every player for themselves</button></div></div>`:''}`:'';
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>${GNAME[cfg.game]} table</h2>
     ${teams}${arr?aSetupPanel():bis?bSetupPanel():rulesPanel()}${hintsPanel()}${botsPanel()}${seats}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
@@ -1116,7 +1124,7 @@ function localNewGame(){
   if(cfg.game==='arrisca'){aLocalNew();stamp();return}
   if(cfg.game==='bisca'){bLocalNew();stamp();return}
   const ix=cIdx(),st=ix.map(i=>cfg.seats[i]);
-  newGame({n:ix.length,teams:ix.length===4&&cfg.teams,sweeps:cfg.sweeps,target:cfg.target,names:st.map(s=>s.name),humans:st.map(s=>s.human)});stamp();
+  newGame({n:ix.length,teams:cTeams(),sweeps:cfg.sweeps,target:cfg.target,names:st.map(s=>s.name),humans:st.map(s=>s.human)});stamp();
 }
 
 /* ---------- online ---------- */
@@ -1335,7 +1343,8 @@ app.addEventListener('click',e=>{
     case 'mode':cfg.mode=t.dataset.v;homeTab=null;ON.msg='';saveCfg();break;
     case 'board':homeTab='board';loadBoard(true);break;
     case 'bfilter':boardFilter=t.dataset.v;break;
-    case 'teams':if(t.dataset.v==='2')cfg.cn=2;else{cfg.cn=4;cfg.teams=t.dataset.v==='1'}saveCfg();break;
+    case 'teams':cfg.teams=t.dataset.v==='1';saveCfg();break;
+    case 'seat3':{const st=cfg.seats[+t.dataset.i],v=t.dataset.v;if(v==='off'){if(cIdx().length>2||st.off)st.off=true}else{st.off=false;st.human=v==='person'}saveCfg();break}
     case 'human':cfg.seats[+t.dataset.i].human=t.dataset.v==='1';saveCfg();break;
     case 'onn':cfg.on.n=+t.dataset.v;saveCfg();break;
     case 'onperson':cfg.on.person[+t.dataset.i]=t.dataset.v==='1';saveCfg();break;
