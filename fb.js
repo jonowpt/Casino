@@ -113,8 +113,10 @@ async function boot() {
   }
 
   // Current name for each player id, so renames show everywhere.
-  async function saveName(pid, name, was) {
-    try { await D.set(D.ref(db, `names/${pid}`), { name, at: Date.now(), was: was || [] }); } catch (e) {}
+  async function saveName(pid, name, was, face) {
+    const o = { name, at: Date.now(), was: was || [] };
+    if (face) o.face = face;
+    try { await D.set(D.ref(db, `names/${pid}`), o); } catch (e) {}
   }
   async function listNames() {
     const s = await D.get(D.ref(db, 'names'));

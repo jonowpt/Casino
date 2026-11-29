@@ -53,7 +53,7 @@ function keepStorage(){try{navigator.storage&&navigator.storage.persist&&navigat
 function saveProf(){
   try{localStorage.setItem('casino-profile',JSON.stringify(prof))}catch(e){}
   if(ON.db&&ON.db.saveProfile)ON.db.saveProfile({name:prof.name,pid:prof.pid,stats:prof.stats});
-  if(ON.db&&ON.db.saveName)ON.db.saveName(prof.pid,prof.name,prof.was||[]);
+  if(ON.db&&ON.db.saveName)ON.db.saveName(prof.pid,prof.name,prof.was||[],prof.face);
   people=null;
 }
 // New profile (or a rename, which keeps the same id). Pass pid to take over an existing family profile on this phone.
@@ -408,6 +408,7 @@ function statsSheetHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [38,['Make your own face! Tap your name at the top, then Make your face. Pick hair, glasses and hats, even a Viking helmet.','Everyone at the table now shows their face.']],
   [37,['Arrisca: tap Bot next to a player to switch them to Person, then Off. Play with 2, 3 or 4.','Casino with a partner: tap their build and the game tells you what to add.','Settings: tap the words on a row, not just the button.']],
   [36,['Casino: tap Bot next to a player to switch them to Person, then Off. Turn two off to play 1 on 1, or one off for 3 players.']],
   [34,['Casino with a partner: you can add to your partner\'s build even if you don\'t have the card to take it. They built it, so they can.','Casino: if both sides have the same number of cards, whoever has more spades gets the 3 points for cards too.']],
@@ -699,6 +700,7 @@ function render(){
   if(sheet==='table'&&screen==='setup'&&prof)h+=tableSheetHTML();
   if(sheet==='settings'&&screen==='setup'&&prof)h+=settingsSheetHTML();
   if(sheet==='feedback'&&prof)h+=feedbackSheetHTML();
+  if(sheet==='face'&&prof)h+=faceSheetHTML();
   if(sheet==='stats'&&prof)h+=statsSheetHTML();
   if(prof&&(sheet==='news'||(screen==='setup'&&!sheet&&!showRules&&!showSkins&&newsDue())))h+=newsHTML();
   if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${({bisca:BRULES,arrisca:ARULES})[S?(S.game||'casino'):cfg.game]||RULES}<div class="row"><button class="btn" data-act="tipsReset">${tipsSeen.length?'Show the tips again':'Tips are on'}</button><button class="btn" data-act="feedback">Send feedback</button><button class="btn" data-act="news">What's new</button><button class="btn primary" data-act="closeRules">Got it</button></div><p class="note" style="text-align:center">Cartas version ${APPV}</p></div></div>`;
@@ -810,7 +812,17 @@ function menuHTML(hint=''){
   return `<div class="menu">${hint}<button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button>${online?`<button class="ib" data-act="quit" aria-label="Home">${ICON.home}</button>`:quitArm?`<button class="ib arm" data-act="quit">Quit?</button>`:`<button class="ib" data-act="quit" aria-label="Quit to home">${ICON.home}</button>`}</div>`;
 }
 const avColor=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return ['#b8432f','#2f6f8f','#6a8f2f','#8f5a2f','#7a3f8f','#2f8f6f','#8f2f52'][h%7]};
-const av=(n,cls='')=>`<span class="av ${cls}" style="background:${avColor(n||'?')}">${esc((n||'?').trim().charAt(0).toUpperCase())}</span>`;
+const avL=(n,cls='')=>`<span class="av ${cls}" style="background:${avColor(n||'?')}">${esc((n||'?').trim().charAt(0).toUpperCase())}</span>`;
+// Whose face goes with a name: yours, a family member's saved face, a bot's, or a made up one.
+function faceOf(n,pid){
+  const k=nameKey(n);
+  if(prof&&(pid===prof.pid||(!pid&&k===nameKey(prof.name))))return prof.face||genFace(prof.name);
+  const id=pid||pidByName(n),o=id&&nameOverrides&&nameOverrides[id];
+  if(o&&o.face)return o.face;
+  return BOT_FACES[k]||genFace(n||'?');
+}
+const av=(n,cls='',pid)=>`<span class="av face ${cls}">${faceSVG(faceOf(n,pid))}</span>`;
+function seatFace(i){const st=online&&ON.data&&ON.data.seats&&ON.data.seats[i];return faceOf(seatName(i),st&&st.pid)}
 function wonTotal(){const st=prof.stats,b=st.bisca||blankStats(),x=st.arrisca||blankStats();return ['solo','team','pass','online'].reduce((a,k)=>a+st[k].w+b[k].w+x[k].w,0)}
 function gameCardHTML(id){
   const on=cfg.game===id,c={bisca:{n:'Bisca',t:'Tricks and trumps',r:'A',s:'♥'},arrisca:{n:'Arrisca',t:'Push your luck',r:'7',s:'7'},casino:{n:'Casino',t:'Capture and build',r:'10',s:'♦'}}[id];
@@ -866,9 +878,24 @@ function tableSheetHTML(){
     ${teams}${arr?aSetupPanel():bis?bSetupPanel():rulesPanel()}${hintsPanel()}${botsPanel()}${seats}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
 }
+let faceDraft=null,faceTab='h';
+function faceSheetHTML(){
+  const f=faceDraft,part=FPARTS.find(p=>p.k===faceTab);
+  const label=i=>faceTab==='t'?FHATS[i]:'';
+  // colour parts show swatches; the rest show the face with that option
+  const sw=faceTab==='k'?FSKIN:faceTab==='c'?FHAIRC:faceTab==='bg'?FBG:null;
+  const opts=[...Array(part.n).keys()].map(i=>`<button class="fopt ${sw?'swatch':''}" data-act="fpick" data-v="${i}" aria-pressed="${f[faceTab]===i}" aria-label="${part.name} ${i+1}${label(i)?' '+label(i):''}">${sw?`<i style="background:${sw[i]}"></i>`:faceSVG(Object.assign({},f,{[faceTab]:i}),{plain:true})}</button>`).join('');
+  const xmasNote=skin==='xmas'&&!f.t?'<p class="note">No hat picked, so you get a Santa hat while the Christmas look is on.</p>':'';
+  return `<div class="overlay" data-act="closeSheet"><div class="sheet facesheet" data-stop>
+    <div class="fhead"><div class="fbig">${faceSVG(f)}</div><div><h2>Your face</h2><button class="btn" data-act="fshuffle">Shuffle</button></div></div>
+    <div class="ftabs">${FPARTS.map(p=>`<button data-act="ftab" data-v="${p.k}" aria-pressed="${p.k===faceTab}">${p.name}</button>`).join('')}</div>
+    <div class="fgrid">${opts}</div>${xmasNote}
+    <div class="row"><button class="btn ghost" data-act="settings">Cancel</button><button class="btn primary" data-act="fsave">Save</button></div></div></div>`;
+}
 function settingsSheetHTML(){
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
-    <div class="profilehead">${av(prof.name,'lg')}<div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won on this phone</p></div></div>
+    <div class="profilehead"><button class="facebtn" data-act="face" aria-label="Make your face">${av(prof.name,'lg')}<span class="pen">✎</span></button><div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won on this phone</p></div></div>
+    <div class="panel"><h3>Your face</h3><div class="seatrow"><span class="pos"><b>${prof.face?'Change your face':'Make your face'}</b>Hats, hair, sunglasses. Everyone sees it at the table</span><button class="btn" data-act="face">${prof.face?'Change':'Make'}</button></div></div>
     ${alertsPanel()}
     <div class="panel"><h3>Buzz on your turn</h3><div class="seg"><button data-act="buzz" data-v="1" aria-pressed="${cfg.buzz!==false}">On</button><button data-act="buzz" data-v="0" aria-pressed="${cfg.buzz===false}">Off</button></div>
       <p class="note">${canBuzz()?'A quick buzz when it becomes your turn, in every game.':'This phone doesn\'t allow it. iPhones never let web apps vibrate; Android phones do.'}</p></div>
@@ -899,7 +926,7 @@ function setupHTML(){
       const n=cfg.on.n,arr=cfg.game==='arrisca';
       inner=`<div class="tchead"><span class="kicker">New game</span><button class="link" data-act="table">Rules</button></div>
         <div class="seg"><button data-act="onn" data-v="2" aria-pressed="${n===2}">${arr?'2 players':'1 on 1'}</button><button data-act="onn" data-v="4" aria-pressed="${n===4}">${arr?'4 players':'2 teams of 2'}</button></div>
-        ${n===4?`<ul class="lineup">${[2,1,3].map(i=>`<li class="${i===2&&!arr?'ours':''}">${av(['','L',arr?'A':'P','R'][i])}<span class="ln"><b>${['','On your left',arr?'Across':'Your partner','On your right'][i]}</b><small>${arr?'Opponent':i===2?'Across from you':'Other team'}</small></span>
+        ${n===4?`<ul class="lineup">${[2,1,3].map(i=>`<li class="${i===2&&!arr?'ours':''}">${avL(['','L',arr?'A':'P','R'][i])}<span class="ln"><b>${['','On your left',arr?'Across':'Your partner','On your right'][i]}</b><small>${arr?'Opponent':i===2?'Across from you':'Other team'}</small></span>
           <button class="chip" data-act="onperson" data-i="${i}" data-v="${cfg.on.person[i]?0:1}">${cfg.on.person[i]?'Person':'Bot'}</button></li>`).join('')}</ul>`:''}
         <p class="rline">${esc(rulesLine())}</p>`;
       cta=`<button class="deal" data-act="create">Start a game</button>`;
@@ -949,7 +976,7 @@ function seatHTML(i){
   const turn=S.phase==='play'&&S.turn===i;
   const meta=me?'you':(!S.humans[i]?'bot':'');
   const presence=online&&S.humans[i]&&!me?`<span class="dot ${ON.here.has(i)?'on':''}" title="${ON.here.has(i)?'Here':'Away'}"></span>`:'';
-  return `<div class="seat p-${pos} ${turn?'turn':''}" data-seat="${i}">${S.dealer===i?'<span class="dealer" title="Dealer">D</span>':''}<span class="nm">${esc(seatName(i))}</span>
+  return `<div class="seat p-${pos} ${turn?'turn':''}" data-seat="${i}">${S.dealer===i?'<span class="dealer" title="Dealer">D</span>':''}<span class="sface">${faceSVG(seatFace(i))}</span><span class="nm">${esc(seatName(i))}</span>
     <span class="cnt">${backHTML('mini')}${S.hands[i].length}</span>${presence}${meta?`<span class="meta">${meta}</span>`:''}</div>`;
 }
 function deckHTML(){
@@ -1360,6 +1387,11 @@ app.addEventListener('click',e=>{
     case 'rules':showRules=true;break;
     case 'table':sheet='table';break;
     case 'settings':sheet='settings';break;
+    case 'face':faceDraft=Object.assign({},prof.face||genFace(prof.name));faceTab='h';sheet='face';break;
+    case 'ftab':faceTab=t.dataset.v;break;
+    case 'fpick':faceDraft[faceTab]=+t.dataset.v;break;
+    case 'fshuffle':{const r=n=>Math.floor(Math.random()*n);faceDraft={k:r(6),h:r(15),c:r(FHAIRC.length),e:r(8),m:r(7),b:r(3)?0:r(6),g:r(3)?0:r(9),t:r(2)?0:r(18),x:r(5),bg:r(FBG.length)};break}
+    case 'fsave':prof.face=faceOK(faceDraft);saveProf();sheet='settings';break;
     case 'closeSheet':if(e.target.closest('[data-stop]')&&!e.target.closest('button'))return;sheet=null;renaming=false;break;
     case 'game':cfg.game=t.dataset.v;saveCfg();break;
     case 'bn':cfg.bisca=Object.assign(bOpts(),{n:+t.dataset.v});saveCfg();break;

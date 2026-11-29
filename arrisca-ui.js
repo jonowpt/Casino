@@ -96,7 +96,7 @@ function aLaneHTML(i,v){
   const presence=online&&S.humans[i]&&!me?`<span class="dot ${ON.here.has(i)?'on':''}"></span>`:'';
   const meta=me?'you':(!S.humans[i]?'bot':'');
   return `<div class="alane ${me?'me':''} ${turn?'turn':''} st-${r.st} ${k>6?'tight':''} ${k>8?'tighter':''}" data-seat="${i}">
-    <div class="atag"><span class="seat-tag">${S.dealer===i?'<span class="dealer" title="Dealer">D</span>':''}<span class="nm">${esc(seatName(i))}</span>${presence}${meta?`<span class="meta">${meta}</span>`:''}</span>
+    <div class="atag"><span class="seat-tag">${S.dealer===i?'<span class="dealer" title="Dealer">D</span>':''}<span class="sface">${faceSVG(seatFace(i))}</span><span class="nm">${esc(seatName(i))}</span>${presence}${meta?`<span class="meta">${meta}</span>`:''}</span>
       ${st?`<span class="abadge b-${r.st}">${st}</span>`:''}<span class="apts" aria-label="${pts} points this round">${r.st==='bust'?'<s>0</s>':pts}</span><span class="atot">${S.scores[i]}</span></div>
     <div class="arow">${cards.map(c=>aCardHTML(c,c.id===r.dup?'dup':'')).join('')||`<span class="aempty">${r.st==='frozen'?'Frozen with nothing':'No cards yet'}</span>`}</div>
   </div>`;

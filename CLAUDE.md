@@ -10,7 +10,7 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 - He tests on his phone. Keep replies short: what changed, what to check.
 
 ## Files (static, no build step)
-- `index.html` loads, in order: `config.js`, `logic.js` (Casino engine), `bisca.js` (Bisca engine), `bisca-ui.js`, `arrisca.js` (Arrisca engine), `arrisca-ui.js`, `fx.js` (card animations), `celebrate.js` (end of game effects), `ui.js` (all UI, state, events, online), then `fb.js` as a module (Firebase).
+- `index.html` loads, in order: `config.js`, `logic.js` (Casino engine), `bisca.js` (Bisca engine), `bisca-ui.js`, `arrisca.js` (Arrisca engine), `arrisca-ui.js`, `fx.js` (card animations), `celebrate.js` (end of game effects), `faces.js` (avatar faces), `ui.js` (all UI, state, events, online), then `fb.js` as a module (Firebase).
 - `app.css` holds all styles. Skins via `data-skin` on `<html>`: kitchen (default), xmas, contrast, light, dark, classic, future, oldtime. Colours are CSS tokens per skin.
 - Christmas skin: court cards and aces are SVG figures (`XFIG` in ui.js: Santa K, Mrs Claus Q, elf J, bauble A), its own decor via `decorHTML()`, fairy lights, tinsel, snow on `.shade`. No copyrighted characters (Jono asked for the Grinch; declined).
 - High contrast skin: four colour deck (suit classes `s-S` etc. on every card), no handwriting font.
@@ -20,6 +20,7 @@ Live at https://jonowpt.github.io/Casino/ (GitHub Pages from `main`, root). Repo
 - Casino offline players: each other seat is Bot, Person or Off (`cfg.seats[i].off`, chip cycles on the home lineup, `seat3` action). `cIdx()` lists playing seats, so 2, 3 or 4 play; can't switch off the last opponent. Teams row only shows with all four (`cTeams()`). 3 players sit bottom, left, right (`relPos`). Arrisca offline uses the same seats (no player count option any more); Bisca keeps its own 2 or 4.
 - Casino partner build hints: selecting your partner's build says what to add; a build for them reads "Build N for Name".
 - Settings rows (`.seatrow` with a `span.pos`): tapping the words presses the row's button.
+- Faces: `faces.js` draws SVG avatars from `{k skin,h hair,c hair colour,e eyes,m mouth,b beard,g glasses,t hat,x extras,bg}` (`faceSVG`, `FPARTS`, `FHATS`: Viking, crown, top hat, Santa, antlers, elf...). Your face is `prof.face`, made in the face sheet (Settings > Your face, or tap your face there). Saved with your name to `names/{pid}.face` so family see it (no rules change needed). `faceOf(name,pid)`: yours, family's, `BOT_FACES` for the three bots, else `genFace(name)`. `av()` now draws faces (`avL` is the old letter badge). Faces sit on every seat badge (`seatFace`). Themes: xmas gives hatless faces a Santa hat; oldtime sepia, future glow, contrast punchier. No photos on purpose (kids).
 - Casino shows a "Last hand!" banner and stamp once the deck is empty.
 - Buzz on your turn (`cfg.buzz`, settings): Android only, iPhones ignore `navigator.vibrate`.
 - Emoji reactions: 😀 button bottom right of the table, 8 emojis, 1.2s cooldown, flies from the sender's seat (`fxReact` in fx.js). Online they go through `react/{code}/{uid}` (one slot per phone, overwritten). No free text chat on purpose (kids).
