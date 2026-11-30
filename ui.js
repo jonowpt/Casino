@@ -1267,7 +1267,7 @@ function famPanelHTML(){
     <div class="seatrow"><span class="pos"><b>${esc(fam.name)}</b>${fam.n||1} ${fam.n===1?'phone':'phones'} joined${famOwner()?' · you started it':''}</span></div>
     <div class="seatrow"><span class="pos"><b>Code: <span class="famcode">${esc(fam.code)}</span></b>Send it to family so they can join</span><button class="btn" data-act="famshare">Share</button></div>
     ${FAM.msg?`<p class="note">${esc(FAM.msg)}</p>`:''}
-    <p class="note">Phone ID: <span class="famcode">${esc(ON.uid||'')}</span></p>
+    <p class="note">Phone ID: <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>
     <div class="seatrow"><span class="pos"><b>Leave family</b>Your games on this phone stay. You stop seeing the family leaderboard.</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
 }
 async function loadMine(){
@@ -1508,7 +1508,7 @@ app.addEventListener('click',e=>{
     case 'emo':emoOpen=false;throwEmo(t.dataset.v);break;
     case 'buzz':cfg.buzz=t.dataset.v==='1';saveCfg();if(cfg.buzz)buzz(60);break;
     case 'party':cfg.party=t.dataset.v==='1';saveCfg();break;
-    case 'feedback':sheet='feedback';showRules=false;fbSent=false;fbList=null;flushFeedback();break;
+    case 'feedback':sheet='feedback';showRules=false;fbSent=false;fbList=null;if(ON.db)ON.db.isAdmin().then(v=>{if(v!==!!ON.admin){ON.admin=v;fbList=null;if(sheet==='feedback')render()}});flushFeedback().then(()=>{if(isOwner()){fbList=null;if(sheet==='feedback')render()}});break;
     case 'fbsend':{const el=document.getElementById('fbtext');if(!sendFeedback(el&&el.value))return;fbNote='';fbSent=true;break}
     case 'fbagain':fbSent=false;break;
     case 'saveName':if(setName((document.getElementById('rename')||{}).value))renaming=false;break;
