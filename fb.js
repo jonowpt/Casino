@@ -138,6 +138,14 @@ async function boot() {
   }
 
   // Family stats for Jono: recent starts and sessions.
+  // App-wide usage (every phone, family or not). Only admins can read it.
+  async function logAll(kind, id, o) {
+    try { await D.set(D.ref(db, `all/${kind}/${id}`), { ...o, uid }); } catch (e) {}
+  }
+  async function listAll(kind, by) {
+    const s = await D.get(D.query(D.ref(db, `all/${kind}`), D.orderByChild(by), D.limitToLast(3000)));
+    return Object.entries(s.val() || {}).map(([k, v]) => ({ id: k, ...v }));
+  }
   async function listRecent(path, by) {
     const s = await D.get(D.query(ref(F(path)), D.orderByChild(by), D.limitToLast(800)));
     return Object.entries(s.val() || {}).map(([k, v]) => ({ id: k, ...v }));
@@ -202,7 +210,7 @@ async function boot() {
     if (Object.keys(up).length) await D.update(D.ref(db), up);
   }
 
-  return { uid, setFam, famCreate, famJoin, famInfo, famTag, famLeave, oldData, bringOld, isAdmin, doc, listRecent, savePush, removePush, getPush, pushFor, tagPush, sendInvite, myInvites, dropInvite, watchInvites, deleteGame, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
+  return { uid, setFam, famCreate, famJoin, famInfo, famTag, famLeave, oldData, bringOld, isAdmin, doc, logAll, listAll, listRecent, savePush, removePush, getPush, pushFor, tagPush, sendInvite, myInvites, dropInvite, watchInvites, deleteGame, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });

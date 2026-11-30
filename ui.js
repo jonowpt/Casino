@@ -374,17 +374,22 @@ function autoResume(){
 }
 
 /* ---------- family stats: Jono's view of how the app gets used ---------- */
-let statsData=null;
+let statsData=null,statsAll=false;
+const famName=()=>fam&&ON.famOK?fam.name:'';
 function loadStats(){
-  if(!ON.famOK||!ON.db.listRecent){statsData={err:1};return}
+  const all=statsAll&&isOwner();
+  if(!ON.ready||(!all&&!ON.famOK)){statsData={err:1};return}
   statsData={loading:1};
-  Promise.all([ON.db.listResults(),ON.db.listRecent('starts','at'),ON.db.listRecent('sessions','start')])
+  (all?Promise.all([ON.db.listAll('results','at').then(a=>a.map(r=>({...r,gid:r.id}))),ON.db.listAll('starts','at'),ON.db.listAll('sessions','start')])
+   :Promise.all([ON.db.listResults(),ON.db.listRecent('starts','at'),ON.db.listRecent('sessions','start')]))
     .then(([res,starts,sess])=>{statsData={res:res.filter(Boolean),starts,sess};if(sheet==='stats')render()})
     .catch(()=>{statsData={err:1};if(sheet==='stats')render()});
 }
 function statsSheetHTML(){
   if(statsData===null)loadStats();
-  const wrap=b=>`<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>Family stats</h2>${b}<div class="row"><button class="btn" data-act="statsReload">Refresh</button><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
+  const all=statsAll&&isOwner();
+  const tog=isOwner()?`<div class="seg"><button data-act="statsScope" data-v="0" aria-pressed="${!all}" ${ON.famOK?'':'disabled'}>My family</button><button data-act="statsScope" data-v="1" aria-pressed="${all}">Everyone</button></div>`:'';
+  const wrap=b=>`<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>${all?'App stats':'Family stats'}</h2>${tog}${b}<div class="row"><button class="btn" data-act="statsReload">Refresh</button><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
   if(statsData.err)return wrap(`<p class="note">Couldn't load the numbers. Check the internet connection and that the latest Firebase rules are published.</p>`);
   if(statsData.loading)return wrap(`<p class="note">Counting…</p>`);
   const {res,starts,sess}=statsData,now=Date.now(),D=864e5,wk=now-7*D,mo=now-30*D;
@@ -402,13 +407,26 @@ function statsSheetHTML(){
   const games=`<div class="panel"><h3>Games</h3><table class="stab"><tr><th></th><td>Started</td><td>Finished</td><td>Usual length</td><td>Online</td></tr>${rows}</table>
     <p class="note">Finished under about 60% usually means people get bored or confused partway.</p></div>`;
   const by={};sess.filter(o=>o.start>=mo).forEach(o=>{const k=o.pid||o.name;const b=by[k]||(by[k]={name:o.name,n:0,m:0,last:0});b.n++;b.m+=Math.max(0,(o.end-o.start)/60000);if(o.start>b.last){b.last=o.start;b.name=o.name}});
+  sess.filter(o=>o.start>=mo).forEach(o=>{const b=by[o.pid||o.name];if(b&&o.fam)b.fam=o.fam});
   const ppl=Object.values(by).sort((a,b)=>b.m-a.m);
-  const who=`<div class="panel"><h3>Who plays most (30 days)</h3>${ppl.length?`<div class="rlist">${ppl.map(b=>`<div class="rrow"><span>${esc(b.name||'Someone')}</span><small>${hm(Math.round(b.m))} · ${b.n} visit${b.n>1?'s':''} · last ${ago(b.last)}</small></div>`).join('')}</div>`:'<p class="note">No visits yet.</p>'}</div>`;
-  return wrap(week+games+who+`<p class="note">Counts games with at least one person playing. Only you can see this.</p>`);
+  const tag=b=>all?` · ${b.fam?esc(b.fam):'no family'}`:'';
+  const who=`<div class="panel"><h3>Who plays most (30 days)</h3>${ppl.length?`<div class="rlist">${ppl.slice(0,all?40:99).map(b=>`<div class="rrow"><span>${esc(b.name||'Someone')}</span><small>${hm(Math.round(b.m))} · ${b.n} visit${b.n>1?'s':''} · last ${ago(b.last)}${tag(b)}</small></div>`).join('')}</div>`:'<p class="note">No visits yet.</p>'}</div>`;
+  let extra='';
+  if(all){
+    const first={};sess.forEach(o=>{const k=o.pid||o.uid;const f=first[k];if(!f||o.start<f.start)first[k]={start:o.start,name:o.name,fam:o.fam}});
+    sess.forEach(o=>{const f=first[o.pid||o.uid];if(o.fam)f.fam=o.fam;if(o.start>=(f.lastAt||0)){f.lastAt=o.start;f.name=o.name||f.name}});
+    const fresh=Object.values(first).filter(f=>f.start>=mo).sort((a,b)=>b.start-a.start);
+    const fams=new Set(sess.filter(o=>o.start>=mo&&o.fam).map(o=>o.fam)).size;
+    const solo=new Set(sess.filter(o=>o.start>=mo&&!o.fam).map(o=>o.pid||o.uid)).size;
+    extra=`<div class="panel"><h3>New players (30 days)</h3>${fresh.length?`<div class="rlist">${fresh.slice(0,40).map(f=>`<div class="rrow"><span>${esc(f.name||'Someone')}</span><small>first seen ${ago(f.start)} · ${f.fam?esc(f.fam):'no family'}</small></div>`).join('')}</div>`:'<p class="note">Nobody new yet.</p>'}
+      <p class="note">${fams} ${fams===1?'family':'families'} and ${solo} ${solo===1?'player':'players'} without a family used Cartas in the last 30 days. Counting started with version 42, so everyone before that shows up as new once.</p></div>`;
+  }
+  return wrap(week+extra+games+who+`<p class="note">Counts games with at least one person playing. Only you can see this.</p>`);
 }
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [42,['Cartas now counts how the app gets used (your name, visits and games played) so Jono can see what to fix. Only Jono can see it.']],
   [40,['Families! The leaderboard, invites and turn alerts are now private to your family. Join with the code your family sends you, under Settings or the Leaderboard tab.']],
   [39,['New face styles: Blocky (made of squares) and Cut-out (like paper). Find them under Style when you make your face.','New Pixel look for the whole app. Try it under Look in Settings.']],
   [38,['Make your own face! Tap your name at the top, then Make your face. Pick hair, glasses and hats, even a Viking helmet.','Everyone at the table now shows their face.']],
@@ -498,17 +516,21 @@ function feedbackSheetHTML(){
 // A session runs from opening the app to putting it away; a gap of 30+ minutes starts a new one.
 let sess=null;
 function sessionPing(){
-  if(!prof||!ON.famOK||!ON.db.logSession)return;
+  if(!prof||!ON.ready)return;
   const now=Date.now();
   if(!sess||now-sess.end>30*60000)sess={sid:'s'+Math.random().toString(36).slice(2,12)+now.toString(36),start:now,end:now};
   sess.end=now;
-  ON.db.logSession(sess.sid,{pid:prof.pid,name:prof.name,start:sess.start,end:sess.end,skin,app:isStandalone(),alerts:!!cfg.alerts,perm:('Notification' in window)?Notification.permission:'none',screen:screen==='game'&&S?(S.game||'casino'):'menu'});
+  const o={pid:prof.pid,name:prof.name,start:sess.start,end:sess.end,skin,app:isStandalone(),alerts:!!cfg.alerts,perm:('Notification' in window)?Notification.permission:'none',screen:screen==='game'&&S?(S.game||'casino'):'menu'};
+  if(ON.famOK&&ON.db.logSession)ON.db.logSession(sess.sid,o);
+  if(ON.db.logAll)ON.db.logAll('sessions',sess.sid,{...o,fam:famName()});
 }
 setInterval(()=>{if(!document.hidden)sessionPing()},60000);
 document.addEventListener('visibilitychange',()=>sessionPing());
 function logStart(){
-  if(!prof||!S||!ON.famOK||!ON.db.logStart)return;
-  ON.db.logStart(S.gid,{at:Date.now(),game:S.game||'casino',pid:prof.pid,n:S.n,humans:S.humans.filter(Boolean).length,online:!!online});
+  if(!prof||!S||!ON.ready)return;
+  const o={at:Date.now(),game:S.game||'casino',pid:prof.pid,n:S.n,humans:S.humans.filter(Boolean).length,online:!!online};
+  if(ON.famOK&&ON.db.logStart)ON.db.logStart(S.gid,o);
+  if(ON.db.logAll)ON.db.logAll('starts',S.gid,{...o,fam:famName()});
 }
 
 /* ---------- family leaderboard ---------- */
@@ -538,6 +560,7 @@ function postResult(){
   if(!S||!S.result||!S.gid)return;
   if(S.humans.filter(Boolean).length===0)return;
   const q=queueLoad();if(!q.some(r=>r.gid===S.gid))q.push(resultRecord());queueSave(q);
+  if(ON.ready&&ON.db.logAll){const r=q.find(x=>x.gid===S.gid);ON.db.logAll('results',S.gid,{at:r.at,game:r.game,mins:r.mins,online:r.online,humans:r.players.filter(p=>p.human).length,pid:prof?prof.pid:'',fam:famName()})}
   // show it on the board straight away, even before it syncs
   board=board||[];if(!board.some(r=>r.gid===S.gid))board.push(q[q.length-1]);people=null;
   flushResults();
@@ -908,7 +931,7 @@ function settingsSheetHTML(){
     <div class="panel"><h3>Win and lose animations</h3><div class="seg"><button data-act="party" data-v="1" aria-pressed="${cfg.party!==false}">On</button><button data-act="party" data-v="0" aria-pressed="${cfg.party===false}">Off</button></div>
       <p class="note">Cards bounce around when you win and fall off the table when you lose. Tap to skip.</p></div>
     ${lookPanel()}
-    ${famOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
+    ${famOwner()||isOwner()?`<div class="panel"><h3>${isOwner()?'Stats':'Family stats'}</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>${isOwner()?'Your family, or everyone using Cartas':'Players, games, quits'}</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
     <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs, house rules, ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
     ${statsPanel()}${installPanel()}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
@@ -1184,7 +1207,7 @@ async function initOnline(){
   try{
     const fb=await window.fbReady;
     if(!fb){ON.unavailable=true;softRender();return}
-    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;flushFeedback();
+    ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;flushFeedback();sessionPing();
     fb.isAdmin().then(v=>{ON.admin=v;if(v)softRender()});
     if(fam){fb.setFam(fam.id);
       try{const i=await fb.famInfo(fam.id);if(i){Object.assign(fam,i);saveFam();ON.famOK=true}else famGone()}
@@ -1542,8 +1565,9 @@ app.addEventListener('click',e=>{
     case 'build':{const p=S.hands[v].find(c=>c.id===sel.card);const V=+t.dataset.v;const o=buildOptions(p,sel.items.map(id=>S.table.find(x=>x.id===id)),S.hands[v],v).find(x=>x.V===V);const bm={type:'build',card:p,items:[...sel.items],V,multiple:o.multiple};if(o.owner!=null)bm.owner=o.owner;humanMove(bm);return}
     case 'drop':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'trail',card:p,items:[]});return}
     case 'hints':cfg.hints=+t.dataset.v;saveCfg();break;
-    case 'stats':sheet='stats';statsData=null;break;
+    case 'stats':sheet='stats';statsData=null;if(!ON.famOK)statsAll=true;break;
     case 'statsReload':statsData=null;break;
+    case 'statsScope':statsAll=t.dataset.v==='1';statsData=null;break;
     case 'alerts':alertsSet(t.dataset.v==='1');return;
     case 'bots':cfg.bots=+t.dataset.v;saveCfg();break;
     case 'hint':if(!S||S.hintCap===0||hintsLeft(v)<=0)return;

@@ -164,6 +164,36 @@
     },
     "starts": {
       ".read": "auth != null"
+    },
+    "all": {
+      ".read": "auth != null && root.child('admins/'+auth.uid).val() === true",
+      "sessions": {
+        ".indexOn": [
+          "start"
+        ],
+        "$sid": {
+          ".write": "auth != null && $sid.matches(/^s[a-z0-9]{6,30}$/) && (!data.exists() || data.child('uid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['uid', 'start', 'end']) && newData.child('uid').val() === auth.uid && newData.child('start').isNumber() && newData.child('end').isNumber()"
+        }
+      },
+      "starts": {
+        ".indexOn": [
+          "at"
+        ],
+        "$gid": {
+          ".write": "auth != null && !data.exists() && $gid.matches(/^[a-z0-9]{3,16}$/)",
+          ".validate": "newData.hasChildren(['uid', 'at', 'game']) && newData.child('uid').val() === auth.uid && newData.child('at').isNumber()"
+        }
+      },
+      "results": {
+        ".indexOn": [
+          "at"
+        ],
+        "$gid": {
+          ".write": "auth != null && !data.exists() && $gid.matches(/^[a-z0-9]{3,16}$/)",
+          ".validate": "newData.hasChildren(['uid', 'at', 'game']) && newData.child('uid').val() === auth.uid && newData.child('at').isNumber()"
+        }
+      }
     }
   }
 }
