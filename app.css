@@ -189,7 +189,12 @@ body{margin:0}
 }
 :root[data-skin="pixel"] .stain{display:none}
 :root[data-skin="pixel"] .panel,:root[data-skin="pixel"] .sheet,:root[data-skin="pixel"] .btn,:root[data-skin="pixel"] .act,:root[data-skin="pixel"] .seat,:root[data-skin="pixel"] .seat-tag,:root[data-skin="pixel"] .deal,:root[data-skin="pixel"] .chip,:root[data-skin="pixel"] .dock{border-radius:0}
-:root[data-skin="pixel"] .panel,:root[data-skin="pixel"] .sheet{box-shadow:inset 0 0 0 3px #222, inset 4px 4px 0 3px rgba(255,255,255,.08)}
+:root[data-skin="pixel"] .panel,:root[data-skin="pixel"] .sheet{box-shadow:inset 0 0 0 3px #222, inset 6px 6px 0 rgba(255,255,255,.08), inset -6px -6px 0 rgba(0,0,0,.22)}
+:root[data-skin="pixel"] .panel{padding:16px}
+:root[data-skin="pixel"] .sheet{padding:22px}
+:root[data-skin="pixel"] .sheet .panel{box-shadow:none;padding:14px 0 0;border-top:3px solid #222}
+:root[data-skin="pixel"] .stile,:root[data-skin="pixel"] .seg,:root[data-skin="pixel"] .seg button{border-radius:0}
+:root[data-skin="pixel"] .stile{box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
 :root[data-skin="pixel"] .btn,:root[data-skin="pixel"] .act,:root[data-skin="pixel"] .deal{box-shadow:inset -3px -3px 0 rgba(0,0,0,.35), inset 3px 3px 0 rgba(255,255,255,.25)}
 :root[data-skin="pixel"] .hero h1,:root[data-skin="pixel"] h2,:root[data-skin="pixel"] .deal{font-family:'Silkscreen','Courier New',monospace;letter-spacing:.02em}
 :root[data-skin="pixel"] .facesvg{image-rendering:pixelated}
@@ -1006,6 +1011,7 @@ input.txt{box-sizing:border-box}
 .stile{display:flex;flex-direction:column;padding:10px 12px;border-radius:12px;background:color-mix(in srgb, var(--text) 6%, transparent)}
 .stile b{font-size:24px;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}
 .stile span{font-size:12px;color:var(--muted)}
+.stabwrap{overflow-x:auto;margin:0 -2px}
 .stab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 .stab th,.stab td{padding:6px 4px;text-align:right}
 .stab th{text-align:left;font-weight:700;color:var(--text)}
@@ -1054,3 +1060,7 @@ body.fxend #app .overlay{visibility:hidden}
 .famcard p{margin:6px 0 10px}
 .famcode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em;user-select:all;word-break:break-all}
 #fam-name{text-transform:none;letter-spacing:normal}
+
+/* App usage screen (admins) */
+.usage .panel>.seg+.btn{align-self:flex-start}
+.usage .rrow span{font-weight:600}

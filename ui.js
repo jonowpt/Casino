@@ -373,55 +373,76 @@ function autoResume(){
   if(g.length===1)attach(ON.db.doc('games/'+g[0].code));
 }
 
-/* ---------- family stats: Jono's view of how the app gets used ---------- */
+/* ---------- stats: family owners get a sheet, admins get the App usage screen ---------- */
 let statsData=null,statsAll=false;
 const famName=()=>fam&&ON.famOK?fam.name:'';
+const statsOpen=()=>sheet==='stats'||screen==='usage';
+// Real dates and times, never "today": "Tue 1 Dec, 18:42"
+const when=t=>t?new Date(t).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'·';
+const clock=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const sameDay=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
+const span=(a,b)=>!b||b<=a?when(a):sameDay(a,b)?`${when(a)} to ${clock(b)}`:`${when(a)} to ${when(b)}`;
+const hm=m=>m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`;
 function loadStats(){
   const all=statsAll&&isOwner();
   if(!ON.ready||(!all&&!ON.famOK)){statsData={err:1};return}
   statsData={loading:1};
   (all?Promise.all([ON.db.listAll('results','at').then(a=>a.map(r=>({...r,gid:r.id}))),ON.db.listAll('starts','at'),ON.db.listAll('sessions','start')])
    :Promise.all([ON.db.listResults(),ON.db.listRecent('starts','at'),ON.db.listRecent('sessions','start')]))
-    .then(([res,starts,sess])=>{statsData={res:res.filter(Boolean),starts,sess};if(sheet==='stats')render()})
-    .catch(()=>{statsData={err:1};if(sheet==='stats')render()});
+    .then(([res,starts,sess])=>{statsData={res:res.filter(Boolean),starts,sess,at:Date.now()};if(statsOpen())render()})
+    .catch(()=>{statsData={err:1};if(statsOpen())render()});
 }
-function statsSheetHTML(){
+function statsBody(full){
   if(statsData===null)loadStats();
   const all=statsAll&&isOwner();
-  const tog=isOwner()?`<div class="seg"><button data-act="statsScope" data-v="0" aria-pressed="${!all}" ${ON.famOK?'':'disabled'}>My family</button><button data-act="statsScope" data-v="1" aria-pressed="${all}">Everyone</button></div>`:'';
-  const wrap=b=>`<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>${all?'App stats':'Family stats'}</h2>${tog}${b}<div class="row"><button class="btn" data-act="statsReload">Refresh</button><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
-  if(statsData.err)return wrap(`<p class="note">Couldn't load the numbers. Check the internet connection and that the latest Firebase rules are published.</p>`);
-  if(statsData.loading)return wrap(`<p class="note">Counting…</p>`);
+  if(statsData.err)return `<p class="note">Couldn't load the numbers. Check the internet connection and that the latest Firebase rules are published.</p>`;
+  if(statsData.loading)return `<p class="note">Counting…</p>`;
   const {res,starts,sess}=statsData,now=Date.now(),D=864e5,wk=now-7*D,mo=now-30*D;
   const done=new Set(res.map(r=>r.gid));
-  const mins=a=>Math.round(a.reduce((x,o)=>x+Math.max(0,(o.end||0)-(o.start||0)),0)/60000);
-  const hm=m=>m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`;
+  const len=o=>Math.max(0,(o.end||0)-(o.start||0))/60000;
+  const mins=a=>Math.round(a.reduce((x,o)=>x+len(o),0));
   const s7=sess.filter(o=>o.start>=wk),p7=new Set(s7.map(o=>o.pid)).size;
   const tile=(n,l)=>`<div class="stile"><b>${n}</b><span>${l}</span></div>`;
-  const week=`<div class="panel"><h3>Last 7 days</h3><div class="stiles">${tile(p7,p7===1?'player':'players')}${tile(s7.length,'visits')}${tile(hm(mins(s7)),'in the app')}${tile(res.filter(r=>r.at>=wk).length,'games finished')}</div></div>`;
+  const week=`<div class="panel"><h3>Last 7 days</h3><div class="stiles">${tile(p7,p7===1?'player':'players')}${tile(s7.length,'visits')}${tile(hm(mins(s7)),'in the app')}${tile(res.filter(r=>r.at>=wk).length,'games finished')}</div>
+    <p class="note">Since ${when(wk)}. Loaded ${when(statsData.at)}.</p></div>`;
+  const famOf=o=>all?` · ${o.fam?esc(o.fam):'no family'}`:'';
+  const where=o=>o.screen&&o.screen!=='menu'?GNAME[o.screen]||o.screen:'menus';
+  // Every visit, newest first, with start and end times
+  const visits=full?`<div class="panel"><h3>Recent visits</h3>${sess.length?`<div class="rlist">${[...sess].sort((a,b)=>b.start-a.start).slice(0,40).map(o=>`<div class="rrow"><span>${esc(o.name||'Someone')}${famOf(o)}</span><small>${span(o.start,o.end)} · ${hm(Math.round(len(o)))} · ${esc(where(o))} · ${o.app?'installed':'browser'}</small></div>`).join('')}</div>`:'<p class="note">No visits yet.</p>'}</div>`:'';
   const rows=Object.keys(GNAME).map(g=>{
     const st=starts.filter(o=>(o.game||'casino')===g&&o.humans>0),fin=st.filter(o=>done.has(o.id)).length;
     const rs=res.filter(r=>(r.game||'casino')===g),ln=rs.filter(r=>r.mins!=null).map(r=>r.mins).sort((a,b)=>a-b);
     const med=ln.length?ln[Math.floor(ln.length/2)]:null;
     return `<tr><th>${GNAME[g]}</th><td>${st.length}</td><td>${st.length?Math.round(100*fin/st.length)+'%':'·'}</td><td>${med==null?'·':med+'m'}</td><td>${rs.filter(r=>r.online).length}</td></tr>`}).join('');
-  const games=`<div class="panel"><h3>Games</h3><table class="stab"><tr><th></th><td>Started</td><td>Finished</td><td>Usual length</td><td>Online</td></tr>${rows}</table>
-    <p class="note">Finished under about 60% usually means people get bored or confused partway.</p></div>`;
-  const by={};sess.filter(o=>o.start>=mo).forEach(o=>{const k=o.pid||o.name;const b=by[k]||(by[k]={name:o.name,n:0,m:0,last:0});b.n++;b.m+=Math.max(0,(o.end-o.start)/60000);if(o.start>b.last){b.last=o.start;b.name=o.name}});
-  sess.filter(o=>o.start>=mo).forEach(o=>{const b=by[o.pid||o.name];if(b&&o.fam)b.fam=o.fam});
+  const games=`<div class="panel"><h3>Games</h3><div class="stabwrap"><table class="stab"><tr><th></th><td>Started</td><td>Finished</td><td>Usual</td><td>Online</td></tr>${rows}</table></div>
+    <p class="note">Finished under about 60% usually means people get bored or confused partway. Usual is the typical game length.</p></div>`;
+  const recent=full?`<div class="panel"><h3>Recent games finished</h3>${res.length?`<div class="rlist">${[...res].sort((a,b)=>b.at-a.at).slice(0,20).map(r=>`<div class="rrow"><span>${GNAME[r.game||'casino']||r.game}${r.online?' · online':''}${famOf(r)}</span><small>${when(r.at)}${r.mins!=null?` · ${r.mins}m`:''}</small></div>`).join('')}</div>`:'<p class="note">None yet.</p>'}</div>`:'';
+  const by={};sess.filter(o=>o.start>=mo).forEach(o=>{const k=o.pid||o.name;const b=by[k]||(by[k]={name:o.name,n:0,m:0,last:0});b.n++;b.m+=len(o);if(o.start>b.last){b.last=o.start;b.lastEnd=o.end;b.name=o.name}if(o.fam)b.fam=o.fam});
   const ppl=Object.values(by).sort((a,b)=>b.m-a.m);
-  const tag=b=>all?` · ${b.fam?esc(b.fam):'no family'}`:'';
-  const who=`<div class="panel"><h3>Who plays most (30 days)</h3>${ppl.length?`<div class="rlist">${ppl.slice(0,all?40:99).map(b=>`<div class="rrow"><span>${esc(b.name||'Someone')}</span><small>${hm(Math.round(b.m))} · ${b.n} visit${b.n>1?'s':''} · last ${ago(b.last)}${tag(b)}</small></div>`).join('')}</div>`:'<p class="note">No visits yet.</p>'}</div>`;
-  let extra='';
+  const who=`<div class="panel"><h3>Who plays most (30 days)</h3>${ppl.length?`<div class="rlist">${ppl.slice(0,all?40:99).map(b=>`<div class="rrow"><span>${esc(b.name||'Someone')}${famOf(b)}</span><small>${hm(Math.round(b.m))} over ${b.n} visit${b.n>1?'s':''} · last ${span(b.last,b.lastEnd)}</small></div>`).join('')}</div>`:'<p class="note">No visits yet.</p>'}</div>`;
+  let fresh='';
   if(all){
-    const first={};sess.forEach(o=>{const k=o.pid||o.uid;const f=first[k];if(!f||o.start<f.start)first[k]={start:o.start,name:o.name,fam:o.fam}});
-    sess.forEach(o=>{const f=first[o.pid||o.uid];if(o.fam)f.fam=o.fam;if(o.start>=(f.lastAt||0)){f.lastAt=o.start;f.name=o.name||f.name}});
-    const fresh=Object.values(first).filter(f=>f.start>=mo).sort((a,b)=>b.start-a.start);
+    const first={};sess.forEach(o=>{const k=o.pid||o.uid;const f=first[k];if(!f||o.start<f.start)first[k]={start:o.start,name:o.name,fam:o.fam,n:0}});
+    sess.forEach(o=>{const f=first[o.pid||o.uid];f.n++;if(o.fam)f.fam=o.fam;if(o.start>=(f.lastAt||0)){f.lastAt=o.start;f.name=o.name||f.name}});
+    const nu=Object.values(first).filter(f=>f.start>=mo).sort((a,b)=>b.start-a.start);
     const fams=new Set(sess.filter(o=>o.start>=mo&&o.fam).map(o=>o.fam)).size;
     const solo=new Set(sess.filter(o=>o.start>=mo&&!o.fam).map(o=>o.pid||o.uid)).size;
-    extra=`<div class="panel"><h3>New players (30 days)</h3>${fresh.length?`<div class="rlist">${fresh.slice(0,40).map(f=>`<div class="rrow"><span>${esc(f.name||'Someone')}</span><small>first seen ${ago(f.start)} · ${f.fam?esc(f.fam):'no family'}</small></div>`).join('')}</div>`:'<p class="note">Nobody new yet.</p>'}
+    fresh=`<div class="panel"><h3>New players (30 days)</h3>${nu.length?`<div class="rlist">${nu.slice(0,40).map(f=>`<div class="rrow"><span>${esc(f.name||'Someone')}${famOf(f)}</span><small>first ${when(f.start)} · last ${when(f.lastAt)} · ${f.n} visit${f.n>1?'s':''}</small></div>`).join('')}</div>`:'<p class="note">Nobody new yet.</p>'}
       <p class="note">${fams} ${fams===1?'family':'families'} and ${solo} ${solo===1?'player':'players'} without a family used Cartas in the last 30 days. Counting started with version 42, so everyone before that shows up as new once.</p></div>`;
   }
-  return wrap(week+extra+games+who+`<p class="note">Counts games with at least one person playing. Only you can see this.</p>`);
+  return week+fresh+visits+games+recent+who+`<p class="note">Counts games with at least one person playing. ${full?'Only you can see this.':'Only the family owner can see this.'}</p>`;
+}
+const statsScopeHTML=()=>`<div class="seg"><button data-act="statsScope" data-v="0" aria-pressed="${!(statsAll&&isOwner())}" ${ON.famOK?'':'disabled'}>My family</button><button data-act="statsScope" data-v="1" aria-pressed="${statsAll&&isOwner()}">Everyone</button></div>`;
+// Family owners (not admins): a sheet over Settings
+function statsSheetHTML(){
+  return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>Family stats</h2>${statsBody(false)}<div class="row"><button class="btn" data-act="statsReload">Refresh</button><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
+}
+// Admins: a screen of its own
+function usageHTML(){
+  if(!isOwner())return setupHTML();
+  return `<div class="setup usage"><div class="hero"><div><h1>App usage</h1><p>${statsAll?'Everyone using Cartas':'Your family'}</p></div><button class="ib homeb" data-act="setup" aria-label="Home">${ICON.home}</button></div>
+    <div class="panel">${statsScopeHTML()}<button class="btn" data-act="statsReload">Refresh</button></div>
+    ${statsBody(true)}</div>`;
 }
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
@@ -722,6 +743,7 @@ function render(){
   let h='';
   if(!prof)h=welcomeHTML();
   else if(screen==='setup')h=setupHTML();
+  else if(screen==='usage')h=usageHTML();
   else if(online&&!S)h=onlineWaitHTML();
   else h=gameHTML();
   if(showSkins)h+=skinsHTML();
@@ -931,7 +953,7 @@ function settingsSheetHTML(){
     <div class="panel"><h3>Win and lose animations</h3><div class="seg"><button data-act="party" data-v="1" aria-pressed="${cfg.party!==false}">On</button><button data-act="party" data-v="0" aria-pressed="${cfg.party===false}">Off</button></div>
       <p class="note">Cards bounce around when you win and fall off the table when you lose. Tap to skip.</p></div>
     ${lookPanel()}
-    ${famOwner()||isOwner()?`<div class="panel"><h3>${isOwner()?'Stats':'Family stats'}</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>${isOwner()?'Your family, or everyone using Cartas':'Players, games, quits'}</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
+    ${isOwner()?`<div class="panel"><h3>App usage</h3><div class="seatrow"><span class="pos"><b>Who uses Cartas and when</b>Only you see this</span><button class="btn" data-act="usage">Open</button></div></div>`:famOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
     <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs, house rules, ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
     ${statsPanel()}${installPanel()}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
@@ -1566,6 +1588,7 @@ app.addEventListener('click',e=>{
     case 'drop':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'trail',card:p,items:[]});return}
     case 'hints':cfg.hints=+t.dataset.v;saveCfg();break;
     case 'stats':sheet='stats';statsData=null;if(!ON.famOK)statsAll=true;break;
+    case 'usage':sheet=null;screen='usage';statsData=null;if(!ON.famOK)statsAll=true;window.scrollTo(0,0);break;
     case 'statsReload':statsData=null;break;
     case 'statsScope':statsAll=t.dataset.v==='1';statsData=null;break;
     case 'alerts':alertsSet(t.dataset.v==='1');return;
