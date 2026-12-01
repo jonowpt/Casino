@@ -408,7 +408,7 @@ function gamesHTML(){
     const others=d.seats.filter((x,i)=>i!==seat&&!x.bot&&x.name).map(x=>x.name);
     const mine=d.status==='playing'&&d.state&&d.state.phase==='play'&&d.state.turn===seat;
     const t=d.status==='waiting'?`Waiting for players · code ${esc(d.code)}`:mine?'<i class="yt">Your turn</i>':`Waiting for ${esc((d.seats[d.state&&d.state.turn]||{}).name||'a player')}`;
-    rows.push({k:mine?0:2,at:0,h:`<div class="grow ${mine?'yours':''}"><span class="gic g-${gm}">${GGLYPH[gm]}</span><span class="gt"><b>${GNAME[gm]} online${others.length?' with '+esc(others.join(', ')):''}</b><small>${t}</small></span><span class="gbt"><button class="tbgo" data-act="resume" data-code="${esc(d.code)}">${mine?'Play':'Open'}</button></span></div>`});
+    rows.push({k:mine?0:d.status==='waiting'?0.5:2,at:0,h:`<div class="grow ${mine?'yours':''}"><span class="gic g-${gm}">${GGLYPH[gm]}</span><span class="gt"><b>${GNAME[gm]} online${others.length?' with '+esc(others.join(', ')):''}</b><small>${t}</small></span><span class="gbt"><button class="tbgo" data-act="resume" data-code="${esc(d.code)}">${mine?'Play':'Open'}</button></span></div>`});
   });
   if(!rows.length)return '';
   rows.sort((a,b)=>a.k-b.k||b.at-a.at);
@@ -639,6 +639,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [48,['A game you are still waiting on now shows at the top of Your games.']],
   [47,['Nine new endings when a game finishes: end credits, a champion belt, a high score screen, a mic drop, and for losing a Continue countdown, a sad trombone, a storm cloud, a tumbleweed and a record scratch.','Pick your favourites in Settings, or leave it on Surprise me. Tap to skip any of them.']],
   [46,['Play as many games as you like at once. Everything you started shows under Your games on the home screen, offline and online.','Moments! Do something special in a game and a medal pops up. Collect them under Leaderboard, then Trophies.','The Christmas Cup 2026 is on. Win games against the family until the 31st.','See who is ahead of who under Leaderboard, then Rivals.']],
   [45,['Closed the app in the middle of a game? It waits for you now. Tap Play on the home screen to carry on.','Names don\'t get cut short at the top of the table any more.']],
@@ -1562,7 +1563,7 @@ async function createOnline(){
       :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,pid:prof.pid,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false}:{uid:null,name:BOTS[i-1],bot:true});
     const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),arrisca:aOpts(),hints:hintCap(),bots:botLvl()}};
     startIfFull(d);
-    await ref.set(clean(d));ON.db.track(code);
+    await ref.set(clean(d));ON.db.track(code);ON.mine=[clean(d)].concat((ON.mine||[]).filter(x=>x.code!==code));
     loadNames();attach(ref);
   }catch(e){ON.msg=errMsg(e);render()}
 }
