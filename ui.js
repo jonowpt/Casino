@@ -88,7 +88,7 @@ const fxChip=(k,v,t)=>`<button data-act="fxPick" data-k="${k}" data-v="${v}" ari
 function fxPickHTML(){
   return `<h4 class="fxh">When you win</h4><div class="chips">${fxChip('win','mix','Surprise me')}${Object.entries(FX_WIN).map(([k,t])=>fxChip('win',k,t)).join('')}</div>
     <h4 class="fxh">When you lose</h4><div class="chips">${fxChip('lose','mix','Surprise me')}${Object.entries(FX_LOSE).map(([k,t])=>fxChip('lose',k,t)).join('')}</div>
-    <p class="note">Tap one to watch it. Surprise me picks a different one each time.</p>`;
+    <p class="note">Tap one to preview it.</p>`;
 }
 function hintsPanel(){
   const h=hintCap(),b=(v,t)=>`<button data-act="hints" data-v="${v}" aria-pressed="${h===v}">${t}</button>`;
@@ -523,6 +523,15 @@ function seasonCardHTML(){
     ${past.length?`<div class="hof"><h4>Hall of fame</h4>${past.map(s=>`<div><span>${cupSVG(18)}${esc(seasonName(s.key))}</span><b>${esc(s.champ.name)}</b><small>${s.champ.w} wins</small></div>`).join('')}</div>`:''}</section>`;
 }
 // A slim banner on the home screen all December.
+const TICON={
+  phone:`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2.500" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.500 18.500h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+  globe:`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></g></svg>`,
+  board:`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 21V10h6v11M3 21v-6h6M15 21v-8h6v8M3 21h18"/></g></svg>`};
+// December only: a trophy tab that opens the board (the season card sits at the top).
+function cupTabHTML(){
+  const key=seasonKey(Date.now());if(!key.endsWith('-12')||!prof)return '';
+  return `<button role="tab" class="cuptab" data-act="board" aria-selected="false">${cupSVG(26)}<span>Christmas Cup 2026</span></button>`;
+}
 function cupBannerHTML(){
   const key=seasonKey(Date.now());if(!key.endsWith('-12')||!prof)return '';
   const T=seasonTable(key),i=T.findIndex(o=>o.key===prof.pid),left=Math.max(0,Math.ceil((seasonEnd(key)-Date.now())/864e5));
@@ -639,6 +648,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [51,['The tabs are icons now. In December the Christmas Cup trophy sits next to the Leaderboard.']],
   [50,['Online games you made or joined are found again even if the list is slow, and if it cannot load you see why.']],
   [49,['The little house at the top of the table now says Leave. Tap it to step away. Your game waits for you on the home screen.']],
   [48,['A game you are still waiting on now shows at the top of Your games.']],
@@ -1020,7 +1030,7 @@ function statsPanel(){
     +row('Arrisca against bots',as.solo)+row('Arrisca pass and play',as.pass)+row('Arrisca online',as.online);
   return `<div class="panel"><h3>${esc(prof.name)}'s record</h3>${rows?`<div class="seatlist">${rows}</div>`:'<p class="note">No finished games yet.</p>'}
     ${st.best?`<p class="note">Best winning streak against bots: ${st.best}${st.streak?` · current ${st.streak}`:''}</p>`:''}
-    <div class="seatrow"><span class="pos"><b>Name</b>Change it any time. Your wins stay with you.</span><button class="btn" data-act="rename">Change</button></div>
+    <div class="seatrow"><span class="pos"><b>Name</b>Shown at the table</span><button class="btn" data-act="rename">Change</button></div>
     ${renaming?`<div class="joinrow"><input class="txt" id="rename" value="${esc(prof.name)}" maxlength="12"><button class="btn primary" data-act="saveName">Save</button></div>`:''}</div>`;
 }
 // Home screen nudge to install, until it's installed or waved off (comes back after two weeks).
@@ -1036,7 +1046,7 @@ function installBannerHTML(){
 }
 function installPanel(){
   if(isStandalone())return '';
-  if(installEvt)return `<div class="panel"><h3>Install</h3><div class="seatrow"><span class="pos"><b>Add Cartas to your phone</b>Opens like an app, works offline</span><button class="btn primary" data-act="install">Install</button></div></div>`;
+  if(installEvt)return `<div class="panel"><h3>Install</h3><div class="seatrow"><span class="pos"><b>Add Cartas to your phone</b>Opens like an app</span><button class="btn primary" data-act="install">Install</button></div></div>`;
   if(isIOS())return `<div class="panel"><h3>Install</h3><p class="note">In Safari, tap the Share button, then <b>Add to Home Screen</b>. Cartas then opens like an app.</p></div>`;
   return `<div class="panel"><h3>Install</h3><p class="note">In Chrome, tap <b>⋮</b> then <b>Add to Home screen</b> or <b>Install app</b>. Cartas then opens like an app.</p></div>`;
 }
@@ -1162,7 +1172,7 @@ function settingsSheetHTML(){
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
     <div class="profilehead"><button class="facebtn" data-act="face" aria-label="Make your face">${av(prof.name,'lg')}<span class="pen">✎</span></button><div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won</p>${titleChips(prof.pid)}</div></div>
     ${famPanelHTML()}
-    <div class="panel"><h3>Your face</h3><div class="seatrow"><span class="pos"><b>${prof.face?'Change your face':'Make your face'}</b>Hats, hair, sunglasses. Everyone sees it at the table</span><button class="btn" data-act="face">${prof.face?'Change':'Make'}</button></div></div>
+    <div class="panel"><h3>Your face</h3><div class="seatrow"><span class="pos"><b>${prof.face?'Change your face':'Make your face'}</b>Everyone sees it at the table</span><button class="btn" data-act="face">${prof.face?'Change':'Make'}</button></div></div>
     ${alertsPanel()}
     <div class="panel"><h3>Buzz on your turn</h3><div class="seg"><button data-act="buzz" data-v="1" aria-pressed="${cfg.buzz!==false}">On</button><button data-act="buzz" data-v="0" aria-pressed="${cfg.buzz===false}">Off</button></div>
       <p class="note">${canBuzz()?'A quick buzz when it becomes your turn, in every game.':'This phone doesn\'t allow it. iPhones never let web apps vibrate; Android phones do.'}</p></div>
@@ -1170,7 +1180,7 @@ function settingsSheetHTML(){
       <p class="note">A short show when a game ends. Tap to skip.</p>${cfg.party===false?'':fxPickHTML()}</div>
     ${lookPanel()}
     ${isOwner()?`<div class="panel"><h3>App usage</h3><div class="seatrow"><span class="pos"><b>Who uses Cartas and when</b>Only you see this</span><button class="btn" data-act="usage">Open</button></div></div>`:famOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
-    <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs, house rules, ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
+    <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs and ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
     ${statsPanel()}${installPanel()}
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
 }
@@ -1213,9 +1223,9 @@ function setupHTML(){
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
-    ${homeTab==='board'?'':gamesHTML()+cupBannerHTML()}${famPromptHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
+    ${homeTab==='board'?'':gamesHTML()}${famPromptHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
     <div class="decks three">${gameCardHTML('casino')}${gameCardHTML('bisca')}${gameCardHTML('arrisca')}</div>
-    <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">Play offline</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
+    <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">${TICON.phone}<span>Play offline</span></button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">${TICON.globe}<span>Online</span></button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">${TICON.board}<span>Leaderboard</span></button>${cupTabHTML()}</div>
     ${homeTab==='board'?(ON.famOK?boardHTML():famCardHTML()):(!local&&ON.ready&&!ON.famOK?famCardHTML():'')+body}
     <div class="dealbar"><button class="link" data-act="rules">How to play</button>${homeTab==='board'?'':cta}</div>
   </div>`;
@@ -1529,7 +1539,7 @@ function famPanelHTML(){
     <div class="seatrow"><span class="pos"><b>Code: <span class="famcode">${esc(fam.code)}</span></b>Send it to family so they can join</span><button class="btn" data-act="famshare">Share</button></div>
     ${FAM.msg?`<p class="note">${esc(FAM.msg)}</p>`:''}
     <p class="note">Phone ID: <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>
-    <div class="seatrow"><span class="pos"><b>Leave family</b>Your games stay. You stop seeing the family leaderboard.</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
+    <div class="seatrow"><span class="pos"><b>Leave family</b>You lose the family board</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
 }
 function rememberCode(c){try{const a=JSON.parse(localStorage.getItem('cartas-oncodes')||'[]').filter(x=>x!==c);a.unshift(c);localStorage.setItem('cartas-oncodes',JSON.stringify(a.slice(0,8)))}catch(e){}}
 async function loadMine(){

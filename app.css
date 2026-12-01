@@ -1170,3 +1170,11 @@ body.fxend #app .overlay{visibility:hidden}
 
 .ib.leave{width:auto;min-width:0;padding:0 10px;gap:5px;display:inline-flex;align-items:center;justify-content:center}
 .ib.leave span{font-size:12px;font-weight:700;letter-spacing:.02em}
+
+/* icon tabs */
+.tabs{gap:4px;justify-content:space-between}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1 1 0;min-width:0;padding:8px 2px 9px}
+.tabs button span{font-size:11px;font-weight:700;line-height:1.1;text-align:center}
+.tabs button svg{display:block}
+.tabs .cuptab{color:#e0b24a}
+.tabs .cuptab span{color:#e0b24a}
