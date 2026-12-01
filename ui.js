@@ -648,6 +648,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [59,['You can sign in with Google to save your progress. Wipe your phone, get a new one, sign in and everything comes back. Playing without signing in still works.','Families you joined are listed so you can rejoin in one tap.']],
   [58,['Settings shows your Phone ID at the bottom.']],
   [57,['If your phone ever gets wiped, joining your family again rebuilds your wins from the shared games.']],
   [56,['The home screen fits on one screen now, no more scrolling.']],
@@ -1050,7 +1051,7 @@ function welcomeHTML(){
       <div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="iam" data-v="${esc(welcomeAsk.pid)}">Yes, that's me</button><button class="btn" data-act="iamnew">No, I'm someone new</button></div>`
     :`${familyNames().length?`<span class="kicker">Who's playing?</span><div class="namechips">${familyNames().map(o=>`<button class="chip" data-act="iam" data-v="${esc(o.pid)}">${av(o.name)}<span>${esc(o.name)}</span></button>`).join('')}</div><span class="kicker">Or someone new</span>`:'<span class="kicker">What do we call you?</span>'}
     <input class="txt" id="welcome-name" maxlength="12" placeholder="Your name" autocomplete="nickname" aria-label="Your name">`}
-    <p class="note">No account needed. Only once per phone.</p></section>
+    <p class="note">No account needed. Only once per phone.</p>${ON.ready&&ACC.anon?`<button class="link" data-act="acct">Played before? Sign in to get your progress back</button>${ACC.msg?`<p class="note warn">${esc(ACC.msg)}</p>`:''}`:''}</section>
     <div class="dealbar"><span></span><button class="deal" data-act="welcome">Let's play</button></div></div>`;
 }
 function statsPanel(){
@@ -1206,12 +1207,14 @@ async function checkUpd(){
   render();
 }
 const sw=(act,on,label,sub)=>`<button class="tg" role="switch" aria-checked="${on}" data-act="${act}" data-v="${on?0:1}"><span class="tgl"><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span><i class="swt"><i></i></i></button>`;
+const acctRow=()=>ON.ready?(ACC.anon?mrow('acct','Save my progress','Sign in'):mrow('acct',ACC.out?'Tap again to sign out':'Signed in',ACC.out?'':esc(ACC.email))):'';
 const mrow=(act,label,val,extra='')=>`<button class="mrow" data-act="${act}"${extra}><span>${label}</span><em>${val||''}</em><b aria-hidden="true">&#8250;</b></button>`;
 function settingsSheetHTML(){
   const toggles=sw('buzz',cfg.buzz!==false&&canBuzz(),'Buzz',canBuzz()?'':'Not on iPhone')+sw('party',cfg.party!==false,'Animations')+(PUSHC.url&&pushCan()?sw('alerts',pushOn(),'Turn alerts',pushLost()?'Switched off':''):'');
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
     <div class="profilehead"><button class="facebtn" data-act="face" aria-label="Make your face">${av(prof.name,'lg')}<span class="pen">✎</span></button><div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won</p>${titleChips(prof.pid)}</div></div>
-    <div class="mlist">${mrow('skins','Look',SKINS.find(k=>k.id===skin).name)}${mrow('face','Your face',prof.face?'':'Make one')}${mrow('fxsheet','Win and lose shows',cfg.party===false?'Off':'')}${mrow('famsheet','Family',fam&&ON.famOK?esc(fam.name):'Not joined')}</div>
+    <div class="mlist">${acctRow()}${mrow('skins','Look',SKINS.find(k=>k.id===skin).name)}${mrow('face','Your face',prof.face?'':'Make one')}${mrow('fxsheet','Win and lose shows',cfg.party===false?'Off':'')}${mrow('famsheet','Family',fam&&ON.famOK?esc(fam.name):'Not joined')}</div>
+    ${ACC.msg?`<p class="note warn">${esc(ACC.msg)}</p>`:''}
     <div class="tgrid">${toggles}</div>
     ${pushLost()?'<p class="note warn">Your phone switched alerts off. Flip Turn alerts back on.</p>':''}${pushMsg?`<p class="note warn">${esc(pushMsg)}</p>`:''}
     <div class="mlist">${isOwner()?mrow('usage','App usage'):famOwner()?mrow('stats','Family stats'):''}${mrow('feedback','Send feedback')}</div>
@@ -1500,15 +1503,58 @@ async function initOnline(){
     const fb=await window.fbReady;
     if(!fb){ON.unavailable=true;softRender();return}
     ON.db=fb;ON.uid=fb.uid;ON.canWrite=true;ON.ready=true;flushFeedback();sessionPing();
+    try{const a=fb.account();ACC.anon=a.anon;ACC.email=a.email}catch(e){}
+    if(localStorage.getItem('cartas-restore')){try{localStorage.removeItem('cartas-restore')}catch(e){}await restoreAccount();render()}
     fb.isAdmin().then(v=>{ON.admin=v;if(v)softRender()});
     if(fam){fb.setFam(fam.id);
-      try{const i=await fb.famInfo(fam.id);if(i){Object.assign(fam,i);saveFam();ON.famOK=true}else famGone()}
+      try{const i=await fb.famInfo(fam.id);if(i){Object.assign(fam,i);saveFam();famListAdd(fam);ON.famOK=true}else famGone()}
       catch(e){if(/permission/i.test((e&&(e.code||e.message))||''))famGone();else ON.famOK=true}}
     if(ON.famOK)famStart();
     softRender();loadMine();
   }catch(e){ON.unavailable=true;softRender()}
 }
 // ---- Families: leaderboard, names, invites and alerts are private to your family ----
+const ACC={anon:true,email:'',msg:'',busy:false,out:false};
+let famList=[];try{famList=JSON.parse(localStorage.getItem('cartas-famlist')||'[]')}catch(e){}
+function famListAdd(f){
+  if(!f||!f.id)return;
+  famList=[{id:f.id,name:f.name,code:f.code,at:Date.now()}].concat(famList.filter(x=>x.id!==f.id)).slice(0,6);
+  try{localStorage.setItem('cartas-famlist',JSON.stringify(famList))}catch(e){}
+  if(ON.db&&ON.db.saveFamList&&!ACC.anon)ON.db.saveFamList(famList);
+}
+async function acctSignIn(){
+  if(ACC.busy||!ON.db)return;ACC.busy=true;ACC.msg='';softRender();
+  try{
+    const r=await ON.db.signIn();
+    if(r==='switched'){try{localStorage.setItem('cartas-restore','1')}catch(e){}location.reload();return}
+    const a=ON.db.account();ACC.anon=a.anon;ACC.email=a.email;
+    if(prof)saveProf();if(ON.db.saveFamList)ON.db.saveFamList(famList);
+  }catch(e){
+    const c=(e&&e.code)||'';
+    ACC.msg=c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'Sign in cancelled.':c==='auth/operation-not-allowed'?'Google sign in is not switched on yet in Firebase.':c==='auth/unauthorized-domain'?'This site is not allowed to sign in yet in Firebase.':c==='auth/popup-blocked'?'Your browser blocked the sign in window. Allow pop ups and try again.':'Could not sign in ('+(c||'error')+').';
+  }
+  ACC.busy=false;render();
+}
+async function acctSignOut(){try{await ON.db.signOutAcct()}catch(e){}try{localStorage.removeItem('cartas-fam')}catch(e){}location.reload()}
+// After signing in on a wiped or new phone: bring the saved profile and family back.
+async function restoreAccount(){
+  try{
+    const p=await ON.db.loadProfile();
+    if(p&&p.pid){
+      if(!prof)prof={name:p.name||'Player',pid:p.pid,stats:blankStats(),since:Date.now(),was:[]};
+      prof.pid=p.pid;if(p.name)prof.name=p.name;prof.was=[...new Set([...(prof.was||[]),nameKey(prof.name)])];
+      const a=p.stats,b=prof.stats||(prof.stats=blankStats());
+      if(a){for(const g of [null,'bisca','arrisca']){const x=g?a[g]:a,y=g?(b[g]||(b[g]=blankStats())):b;if(!x)continue;
+        for(const k of ['solo','team','pass','online']){if(x[k]){y[k].p=Math.max(y[k].p,x[k].p);y[k].w=Math.max(y[k].w,x[k].w)}}}
+        b.best=Math.max(b.best||0,a.best||0);b.streak=a.streak||0;b.skins=Object.assign({},a.skins||{},b.skins||{})}
+      try{localStorage.setItem('casino-profile',JSON.stringify(prof))}catch(e){}
+    }
+    const list=await ON.db.loadFamList();
+    famList=[...list,...famList.filter(x=>!list.some(y=>y.id===x.id))].slice(0,6);
+    try{localStorage.setItem('cartas-famlist',JSON.stringify(famList))}catch(e){}
+    if(!fam)for(const f of famList){try{const i=await ON.db.famInfo(f.id);if(i){fam=i;saveFam();break}}catch(e){}}
+  }catch(e){}
+}
 let fam=null;try{fam=JSON.parse(localStorage.getItem('cartas-fam')||'null')}catch(e){}
 function saveFam(){try{if(fam)localStorage.setItem('cartas-fam',JSON.stringify(fam));else localStorage.removeItem('cartas-fam')}catch(e){}}
 function famGone(){fam=null;saveFam();ON.famOK=false;if(ON.db)ON.db.setFam(null)}
@@ -1527,7 +1573,7 @@ async function famCreate(){
   if(!n){FAM.msg='Give your family a name first.';render();return}
   FAM.busy=true;FAM.msg='';render();
   try{
-    const f=await ON.db.famCreate(n,prof&&prof.pid);famReset();fam=f;saveFam();ON.db.setFam(f.id);ON.famOK=true;famStart();
+    const f=await ON.db.famCreate(n,prof&&prof.pid);famReset();fam=f;saveFam();famListAdd(f);ON.db.setFam(f.id);ON.famOK=true;famStart();
     // first family on the old shared board: offer to bring the old games across
     const o=await ON.db.oldData();const games=Object.keys(o.results).length;
     if(games&&prof&&o.names[prof.pid])FAM.old={o,games};
@@ -1541,7 +1587,7 @@ async function famJoinCode(code){
   try{
     const f=await ON.db.famJoin(code,prof&&prof.pid);
     if(!f){FAM.msg='No family with that code. Check it and try again.';FAM.busy=false;render();return false}
-    famReset();fam=f;saveFam();ON.db.setFam(f.id);ON.famOK=true;famStart();
+    famReset();fam=f;saveFam();famListAdd(f);ON.db.setFam(f.id);ON.famOK=true;famStart();
     // same name already in this family under another id: ask before splitting their history
     const m=await ON.db.listNames().catch(()=>({}));nameOverrides=m||{};people=null;
     if(prof){const hit=Object.entries(nameOverrides).find(([id,v])=>id!==prof.pid&&v&&(nameKey(v.name)===nameKey(prof.name)||(v.was||[]).includes(nameKey(prof.name))));
@@ -1576,13 +1622,17 @@ function famPromptHTML(){
     <div class="row" style="justify-content:flex-start"><button class="btn primary" data-act="famme" data-v="1">Yes, that's me</button><button class="btn" data-act="famme" data-v="0">No, I'm someone else</button></div></section>`;
   return '';
 }
+function famPrevHTML(){
+  const l=famList.filter(x=>!fam||x.id!==fam.id);if(!l.length)return '';
+  return `<div class="mlist plain"><div class="seatrow"><span class="pos"><b>Your families</b>Tap to rejoin</span></div>${l.map(x=>`<div class="seatrow"><span class="pos"><b>${esc(x.name)}</b><small class="famcode">${esc(x.code)}</small></span><button class="btn" data-act="famrejoin" data-code="${esc(x.code)}" ${FAM.busy?'disabled':''}>Rejoin</button></div>`).join('')}</div>`;
+}
 function famPanelHTML(){
-  if(!fam||!ON.famOK)return famCardHTML();
+  if(!fam||!ON.famOK)return famPrevHTML()+famCardHTML();
   return `<div class="mlist plain"><div class="seatrow"><span class="pos"><b>${esc(fam.name)}</b>${fam.n||1} ${fam.n===1?'phone':'phones'}${famOwner()?' · you started it':''}</span></div>
     <div class="seatrow"><span class="pos"><b>Code <span class="famcode">${esc(fam.code)}</span></b></span><button class="btn" data-act="famshare">Share</button></div></div>
     ${FAM.msg?`<p class="note">${esc(FAM.msg)}</p>`:''}
     <div class="seatrow"><span class="pos"><b>Leave family</b>You lose the family board</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div>
-    <p class="note ver">Phone ID <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>`;
+    <p class="note ver">Phone ID <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>${famPrevHTML()}`;
 }
 function rememberCode(c){try{const a=JSON.parse(localStorage.getItem('cartas-oncodes')||'[]').filter(x=>x!==c);a.unshift(c);localStorage.setItem('cartas-oncodes',JSON.stringify(a.slice(0,8)))}catch(e){}}
 async function loadMine(){
@@ -1800,8 +1850,10 @@ app.addEventListener('click',e=>{
     case 'sweeps':cfg.sweeps=t.dataset.v==='1';saveCfg();break;
     case 'rules':showRules=true;break;
     case 'table':sheet='table';break;
-    case 'settings':sheet='settings';FAM.leave=false;break;
+    case 'settings':sheet='settings';FAM.leave=false;ACC.out=false;break;
     case 'checkupd':checkUpd();return;
+    case 'acct':if(ACC.anon){acctSignIn();return}if(!ACC.out){ACC.out=true;break}acctSignOut();return;
+    case 'famrejoin':famJoinCode(t.dataset.code);return;
     case 'famsheet':sheet='family';FAM.leave=false;break;
     case 'fxsheet':sheet='fx';break;
     case 'famjoin':famJoinCode((document.getElementById('fam-code')||{}).value);return;

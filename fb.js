@@ -195,6 +195,23 @@ async function boot() {
     return { id, name: v.name, code: v.code, owner: v.owner, n: Object.keys(v.m).length };
   }
   async function famTag(pid) { if (fid && pid) try { await D.update(ref(`fams/${fid}/m/${uid}`), { pid }); } catch (e) {} }
+  // Optional Google sign in: links to this phone's player ID, so the ID (and admin, family, record) survives a wipe or a new phone.
+  const account = () => ({ anon: auth.currentUser.isAnonymous, email: auth.currentUser.email || (auth.currentUser.providerData[0] || {}).email || '' });
+  async function signIn() {
+    const pr = new A.GoogleAuthProvider();
+    try { await A.linkWithPopup(auth.currentUser, pr); return 'linked'; }
+    catch (e) {
+      if (e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use') {
+        const c = A.GoogleAuthProvider.credentialFromError(e); if (!c) throw e;
+        await A.signInWithCredential(auth, c); return 'switched';
+      }
+      throw e;
+    }
+  }
+  const signOutAcct = () => A.signOut(auth);
+  async function loadProfile() { try { const s = await D.get(ref(`users/${uid}/profile`)); return s.exists() ? JSON.parse(s.val()) : null; } catch (e) { return null; } }
+  async function saveFamList(list) { try { const o = {}; list.forEach(x => { o[x.id] = x; }); await D.set(ref(`users/${uid}/fams`), o); } catch (e) {} }
+  async function loadFamList() { try { const s = await D.get(ref(`users/${uid}/fams`)); return s.exists() ? Object.values(s.val()) : []; } catch (e) { return []; } }
   async function famLeave() { if (fid) await D.remove(ref(`fams/${fid}/m/${uid}`)); fid = null; }
   // One time: the old shared leaderboard (from before families) copied into this family.
   async function oldData() {
@@ -210,7 +227,7 @@ async function boot() {
     if (Object.keys(up).length) await D.update(D.ref(db), up);
   }
 
-  return { uid, setFam, famCreate, famJoin, famInfo, famTag, famLeave, oldData, bringOld, isAdmin, doc, logAll, listAll, listRecent, savePush, removePush, getPush, pushFor, tagPush, sendInvite, myInvites, dropInvite, watchInvites, deleteGame, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
+  return { uid, account, signIn, signOutAcct, loadProfile, saveFamList, loadFamList, setFam, famCreate, famJoin, famInfo, famTag, famLeave, oldData, bringOld, isAdmin, doc, logAll, listAll, listRecent, savePush, removePush, getPush, pushFor, tagPush, sendInvite, myInvites, dropInvite, watchInvites, deleteGame, track, myGames, channel, saveProfile, saveSkin, skinTally, postResult, listResults, saveName, listNames, logSession, logStart, sendFeedback, listFeedback };
 }
 
 boot().then(api => window._fbResolve(api), e => { console.warn('Online play unavailable', e); window._fbResolve(null); });
