@@ -84,6 +84,12 @@ function botsPanel(){
   return `<div class="panel"><h3>Bots</h3><div class="seg">${b(0,'Easy')}${b(1,'Normal')}${b(2,'Hard')}</div>
     <div class="note">${what}${cfg.game==='arrisca'&&l===2?' Arrisca is mostly luck, so Hard plays like Normal there.':''}${cfg.mode==='online'?' Applies to bots in games you start.':''}</div></div>`;
 }
+const fxChip=(k,v,t)=>`<button data-act="fxPick" data-k="${k}" data-v="${v}" aria-pressed="${(cfg[k==='win'?'fxWin':'fxLose']||'mix')===v}">${t}</button>`;
+function fxPickHTML(){
+  return `<h4 class="fxh">When you win</h4><div class="chips">${fxChip('win','mix','Surprise me')}${Object.entries(FX_WIN).map(([k,t])=>fxChip('win',k,t)).join('')}</div>
+    <h4 class="fxh">When you lose</h4><div class="chips">${fxChip('lose','mix','Surprise me')}${Object.entries(FX_LOSE).map(([k,t])=>fxChip('lose',k,t)).join('')}</div>
+    <p class="note">Tap one to watch it. Surprise me picks a different one each time.</p>`;
+}
 function hintsPanel(){
   const h=hintCap(),b=(v,t)=>`<button data-act="hints" data-v="${v}" aria-pressed="${h===v}">${t}</button>`;
   return `<div class="panel"><h3>Hints</h3><div class="seg">${b(0,'Off')}${b(3,'3 a game')}${b(5,'5 a game')}${b(-1,'Unlimited')}</div>
@@ -633,6 +639,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [47,['Nine new endings when a game finishes: end credits, a champion belt, a high score screen, a mic drop, and for losing a Continue countdown, a sad trombone, a storm cloud, a tumbleweed and a record scratch.','Pick your favourites in Settings, or leave it on Surprise me. Tap to skip any of them.']],
   [46,['Play as many games as you like at once. Everything you started shows under Your games on the home screen, offline and online.','Moments! Do something special in a game and a medal pops up. Collect them under Leaderboard, then Trophies.','The Christmas Cup 2026 is on. Win games against the family until the 31st.','See who is ahead of who under Leaderboard, then Rivals.']],
   [45,['Closed the app in the middle of a game? It waits for you now. Tap Play on the home screen to carry on.','Names don\'t get cut short at the top of the table any more.']],
   [42,['Cartas now counts how the app gets used (your name, visits and games played) so Jono can see what to fix. Only Jono can see it.']],
@@ -919,6 +926,15 @@ addEventListener('resize',()=>placeTip());
 // End of game: bouncing cards if you won, cards fall off the table if you lost. Only when the game ends while you watch,
 // not when you open a game that was already over. The result card waits until it's done.
 let endSeen=null;
+// What the ending screens need to know: who won, who else played, the best moments.
+function fxCtx(W){
+  const U=units(),names=u=>S.teams?[seatName(u),seatName(u+2)].join(' & '):seatName(u);
+  const sc=S.game==='bisca'?S.games:S.scores,wn=W>=0?names(W):'';
+  const moments=(S.moms||[]).filter(m=>MOMS[m.k]).sort((a,b)=>MOMS[b.k].t-MOMS[a.k].t).slice(0,6).map(m=>({n:MOMS[m.k].n,who:seatName(m.seat)}));
+  return {game:GNAME[S.game||'casino'],winner:wn,others:U.filter(u=>u!==W).map(names),moments,final:true,
+    score:W>=0?U.map(u=>sc[u]).join(' to '):'',num:W>=0?sc[W]:31};
+}
+function fxSample(){return {game:'Casino',winner:prof?prof.name:'Jono',others:['Alzira','Francisca'],moments:[{n:'Clean sweep',who:prof?prof.name:'Jono'},{n:'Build snatcher',who:'Alzira'}],final:true,score:'31 to 24',num:31}}
 function endFx(){
   const key=screen==='game'&&S?S.gid+'|'+S.phase+'|'+S.dealNo:null,prev=endSeen;endSeen=key;
   if(!key||S.phase!=='over'||!prev||prev===key||!prev.startsWith(S.gid+'|')||cfg.party===false||fxReduce())return;
@@ -928,7 +944,11 @@ function endFx(){
   const pile=S.piles&&S.piles[W];
   document.body.classList.add('fxend');
   const clear=()=>document.body.classList.remove('fxend');setTimeout(clear,15000);
-  setTimeout(()=>{try{(won?fxWin(pile):fxLose('collapse')).then(clear,clear)}catch(e){clear()}},650);
+  const ctx=fxCtx(W);
+  const pool=(m,d)=>{const c=cfg[m];return c&&c!=='mix'?c:(cfg.fxClassic?d:null)};
+  const wk=pool('fxWin','bounce')||Object.keys(FX_WIN)[Math.floor(Math.random()*Object.keys(FX_WIN).length)];
+  const lk=pool('fxLose','collapse')||Object.keys(FX_LOSE)[Math.floor(Math.random()*Object.keys(FX_LOSE).length)];
+  setTimeout(()=>{try{(won?(wk==='bounce'?fxWin(pile):fxWinStyle(wk,ctx)):fxLose(lk,ctx)).then(clear,clear)}catch(e){clear()}},650);
 }
 function render(){
   const fxp=fxSnap();
@@ -1144,7 +1164,7 @@ function settingsSheetHTML(){
     <div class="panel"><h3>Buzz on your turn</h3><div class="seg"><button data-act="buzz" data-v="1" aria-pressed="${cfg.buzz!==false}">On</button><button data-act="buzz" data-v="0" aria-pressed="${cfg.buzz===false}">Off</button></div>
       <p class="note">${canBuzz()?'A quick buzz when it becomes your turn, in every game.':'This phone doesn\'t allow it. iPhones never let web apps vibrate; Android phones do.'}</p></div>
     <div class="panel"><h3>Win and lose animations</h3><div class="seg"><button data-act="party" data-v="1" aria-pressed="${cfg.party!==false}">On</button><button data-act="party" data-v="0" aria-pressed="${cfg.party===false}">Off</button></div>
-      <p class="note">Cards bounce around when you win and fall off the table when you lose. Tap to skip.</p></div>
+      <p class="note">A short show when a game ends. Tap to skip.</p>${cfg.party===false?'':fxPickHTML()}</div>
     ${lookPanel()}
     ${isOwner()?`<div class="panel"><h3>App usage</h3><div class="seatrow"><span class="pos"><b>Who uses Cartas and when</b>Only you see this</span><button class="btn" data-act="usage">Open</button></div></div>`:famOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
     <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs, house rules, ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
@@ -1783,6 +1803,8 @@ app.addEventListener('click',e=>{
     case 'stats':sheet='stats';statsData=null;if(!ON.famOK)statsAll=true;break;
     case 'usage':sheet=null;screen='usage';statsData=null;if(!ON.famOK)statsAll=true;window.scrollTo(0,0);break;
     case 'gamesAll':gamesAll=!gamesAll;break;
+    case 'fxPick':{const k=t.dataset.k,v=t.dataset.v;cfg[k==='win'?'fxWin':'fxLose']=v;saveCfg();render();
+      if(v!=='mix'){const c=fxSample();try{(k==='win'?(v==='bounce'?fxWin():fxWinStyle(v,c)):fxLose(v,c))}catch(e){}}return}
     case 'bview':boardView=t.dataset.v;break;
     case 'statsReload':statsData=null;break;
     case 'usageMe':usageHideMe=!usageHideMe;try{localStorage.setItem('cartas-usage-me',usageHideMe?'1':'0')}catch(e){}break;
