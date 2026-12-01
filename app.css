@@ -1207,3 +1207,18 @@ body.fxend #app .overlay{visibility:hidden}
 :root[data-skin="pixel"] .mlist,:root[data-skin="pixel"] .tg,:root[data-skin="pixel"] .swt,:root[data-skin="pixel"] .swt i{border-radius:0}
 .sheet .mlist,.sheet .tgrid,.sheet .tg,.sheet .mrow{flex-shrink:0}
 .note.ver .link{font-size:11px;text-decoration:underline}
+
+/* home fits one screen */
+.seats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seat3{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:color-mix(in srgb, var(--text) 8%, transparent);color:var(--text)}
+.seat3 small{font-size:11px;color:var(--muted);font-weight:600}.seat3 b{font-size:14px}
+.seat3.ours small{color:var(--gold)}
+.joincard{padding:10px 12px}
+.joincard .joinrow{margin:0}
+.home{gap:12px}
+.decks.three .gcard{aspect-ratio:5/4.1}
+.decks.three .gcard .gpip{top:14%;font-size:clamp(40px,12vw,58px)}
+.decks.three .gcard .gtag{display:none}
+.tabs button{padding:6px 2px 7px}
+.tcard{padding:14px}
+:root[data-skin="pixel"] .seat3{border-radius:0}

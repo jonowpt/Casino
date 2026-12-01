@@ -648,6 +648,8 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [56,['The home screen fits on one screen now, no more scrolling.']],
+  [55,['Swiping back now steps back one screen instead of closing the app. It only closes from the home screen.']],
   [54,['Settings now has a Check for updates button, and the app tells you when a new version is waiting.']],
   [53,['Settings is tidier. Little switches, a Family menu, and the Look picker opens properly now.']],
   [52,['The Christmas Cup trophy sparkles. A game you are waiting on stays in Your games when you go Home.']],
@@ -1222,8 +1224,7 @@ function setupHTML(){
       const n=cfg.on.n,arr=cfg.game==='arrisca';
       inner=`<div class="tchead"><span class="kicker">New game</span><button class="link" data-act="table">Rules</button></div>
         <div class="seg"><button data-act="onn" data-v="2" aria-pressed="${n===2}">${arr?'2 players':'1 on 1'}</button><button data-act="onn" data-v="4" aria-pressed="${n===4}">${arr?'4 players':'2 teams of 2'}</button></div>
-        ${n===4?`<ul class="lineup">${[2,1,3].map(i=>`<li class="${i===2&&!arr?'ours':''}">${avL(['','L',arr?'A':'P','R'][i])}<span class="ln"><b>${['','On your left',arr?'Across':'Your partner','On your right'][i]}</b><small>${arr?'Opponent':i===2?'Across from you':'Other team'}</small></span>
-          <button class="chip" data-act="onperson" data-i="${i}" data-v="${cfg.on.person[i]?0:1}">${cfg.on.person[i]?'Person':'Bot'}</button></li>`).join('')}</ul>`:''}
+        ${n===4?`<div class="seats3">${[2,1,3].map(i=>`<button class="seat3 ${i===2&&!arr?'ours':''}" data-act="onperson" data-i="${i}" data-v="${cfg.on.person[i]?0:1}"><small>${['','Left',arr?'Across':'Partner','Right'][i]}</small><b>${cfg.on.person[i]?'Person':'Bot'}</b></button>`).join('')}</div>`:''}
         <p class="rline">${esc(rulesLine())}</p>`;
       cta=`<button class="deal" data-act="create">Start a game</button>`;
     }
@@ -1234,10 +1235,9 @@ function setupHTML(){
       return `<button class="gamerow" data-act="resume" data-code="${esc(d.code)}"><b>${esc(d.code)}</b><span>${GNAME[d.game]||'Casino'}${others?' with '+esc(others):''}</span><small class="${st==='your turn'?'hot':''}">${st}</small></button>`;
     }).join(''):'';
     body=`<section class="tcard">${inner}</section>
-      ${ON.ready&&!ON.pick?`<section class="tcard"><div class="tchead"><span class="kicker">Join with a code</span></div>
-        <div class="joinrow"><input class="txt" id="join-code" placeholder="ABCD" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Game code"><button class="btn" data-act="join">Join</button></div>
+      ${ON.ready&&!ON.pick?`<section class="tcard joincard"><div class="joinrow"><input class="txt" id="join-code" placeholder="Code" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Game code"><button class="btn" data-act="join">Join with code</button></div>
         ${ON.msg?`<p class="note warn">${esc(ON.msg)}</p>`:''}</section>`:''}
-      ${mine?`<section class="tcard"><div class="tchead"><span class="kicker">Your games</span></div><div class="gamelist">${mine}</div></section>`:''}`;
+`;
   }
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
@@ -1898,4 +1898,23 @@ function start(){
   });
 }
 let pendingJoin=null;
+/* Back gesture or button: step back one screen. Only leaves the app from the home screen. */
+function goBack(){
+  if(!prof)return false;
+  if(showSkins){showSkins=false;render();return true}
+  if(showRules){showRules=false;render();return true}
+  if(sheet){sheet=(sheet==='family'||sheet==='fx'||sheet==='face')?'settings':null;renaming=false;render();return true}
+  if(screen==='game'||(screen==='setup'&&online)){
+    if(online){leaveOnline();return true}
+    saveLocal();screen='setup';S=null;clearTimeout(timer);render();return true}
+  if(screen==='usage'){screen='setup';render();return true}
+  if(screen==='setup'&&homeTab==='board'){homeTab=null;render();return true}
+  return false;
+}
+try{history.pushState({cartas:1},'',location.href)}catch(e){}
+window.addEventListener('popstate',()=>{
+  let ok=false;try{ok=goBack()}catch(e){}
+  if(ok){try{history.pushState({cartas:1},'',location.href)}catch(e){}}
+  else history.back();
+});
 start();
