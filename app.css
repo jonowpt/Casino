@@ -1222,3 +1222,7 @@ body.fxend #app .overlay{visibility:hidden}
 .tabs button{padding:6px 2px 7px}
 .tcard{padding:14px}
 :root[data-skin="pixel"] .seat3{border-radius:0}
+
+.seats3.one{grid-template-columns:1fr}
+.seat3 b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .mrs{display:block;font-size:11px;font-weight:500;color:var(--muted)}

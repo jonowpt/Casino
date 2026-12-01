@@ -5,7 +5,7 @@ const isFace=c=>c.r>10;
 const isRed=c=>c.s==='H'||c.s==='D';
 const itemCards=it=>it.type==='card'?[it.card]:it.cards;
 
-function defCfg(){return{v:4,on:{n:2,person:[true,true,true,true]},mode:'local',teams:true,sweeps:true,target:31,nick:'',seats:[
+function defCfg(){return{v:4,on:{n:2,person:[true,true,true,true],res:{}},mode:'local',teams:true,sweeps:true,target:31,nick:'',seats:[
   {name:'You',human:true},{name:'Avó Rosa',human:false},{name:'Tio Zé',human:false},{name:'Tia Lurdes',human:false}]}}
 let cfg=defCfg();
 let S=null;

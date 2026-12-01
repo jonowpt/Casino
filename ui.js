@@ -28,6 +28,7 @@ function migrate(c){
     c.seats.forEach((s,i)=>{if(['West','North','East'].includes(s.name))s.name=def[i]});
   }
   if(!c.on)c.on={n:2,person:[true,true,true,true]};
+  if(!c.on.res)c.on.res={};
   if(!c.mode)c.mode='local';
   if(typeof c.nick!=='string')c.nick='';
   if(!['bisca','arrisca'].includes(c.game))c.game='casino';
@@ -321,8 +322,8 @@ function inviteBannerHTML(){
 }
 // Family you can invite to the game you're waiting in: everyone the app knows, minus you and whoever's already sitting.
 function invitePanelHTML(d){
-  if(!d||!ON.famOK||!ON.db.sendInvite||!d.seats.some(x=>!x.bot&&!x.uid))return '';
-  const seated=new Set(d.seats.map(x=>x.pid).filter(Boolean));
+  if(!d||!ON.famOK||!ON.db.sendInvite||!d.seats.some(x=>!x.bot&&!x.uid&&!x.res))return '';
+  const seated=new Set(d.seats.map(x=>x.pid||x.res).filter(Boolean));
   const P=familyPeople().filter(p=>p.pid!==prof.pid&&!seated.has(p.pid)).sort((a,b)=>b.c-a.c||b.at-a.at).slice(0,10);
   if(!P.length)return '';
   const st=ON.invited[d.code]||{};
@@ -345,8 +346,8 @@ async function cancelGame(){
   }catch(e){}
   delete ON.invited[code];leaveOnline();
 }
-async function invite(pid){
-  const d=ON.data;if(!d||!ON.db.sendInvite)return;
+async function invite(pid,dd){
+  const d=dd||ON.data;if(!d||!ON.db.sendInvite)return;
   const st=ON.invited[d.code]=ON.invited[d.code]||{};st[pid]='busy';render();
   try{
     await ON.db.sendInvite(pid,d.code,{from:prof.name,fpid:prof.pid,game:d.game,at:Date.now()});
@@ -648,6 +649,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [60,['When you start an online game you can pick who sits where: a bot, anyone with the code, or a family member by name. They get an invite straight away.']],
   [59,['You can sign in with Google to save your progress. Wipe your phone, get a new one, sign in and everything comes back. Playing without signing in still works.','Families you joined are listed so you can rejoin in one tap.']],
   [58,['Settings shows your Phone ID at the bottom.']],
   [57,['If your phone ever gets wiped, joining your family again rebuilds your wins from the shared games.']],
@@ -1006,6 +1008,7 @@ function render(){
   if(sheet==='feedback'&&prof)h+=feedbackSheetHTML();
   if(sheet==='face'&&prof)h+=faceSheetHTML();
   if(sheet==='stats'&&prof)h+=statsSheetHTML();
+  if(sheet==='oseat'&&prof&&screen==='setup')h+=oseatSheetHTML();
   if(sheet==='family'&&prof)h+=famSheetHTML();
   if(sheet==='fx'&&prof)h+=fxSheetHTML();
   if(showSkins)h+=skinsHTML();
@@ -1223,6 +1226,18 @@ function settingsSheetHTML(){
     <p class="note ver">Version ${APPV} · <button class="link" data-act="checkupd">${esc(updMsg||'Check for updates')}</button></p>
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
 }
+function oseatSheetHTML(){
+  const i=ON.seatPick,n=cfg.on.n,arr=cfg.game==='arrisca';
+  const label=n===2?'Opponent':['','On your left',arr?'Across':'Your partner','On your right'][i];
+  const cur=cfg.on.res[i]?cfg.on.res[i].pid:cfg.on.person[i]||n===2?'any':'bot';
+  const taken=new Set(Object.entries(cfg.on.res).filter(([k,v])=>+k!==i&&v).map(([k,v])=>v.pid));
+  const P=ON.famOK?familyPeople().filter(p=>p.pid!==prof.pid&&!taken.has(p.pid)).sort((a,b)=>b.c-a.c||b.at-a.at).slice(0,12):[];
+  const row=(v,name,sub,on)=>`<button class="mrow" data-act="oset" data-v="${esc(v)}" data-name="${esc(name)}"><span>${esc(name)}${sub?`<small class="mrs">${sub}</small>`:''}</span>${on?'<em>chosen</em>':''}</button>`;
+  return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop><h2>${label}</h2>
+    <div class="mlist">${n===4?row('bot','Bot','The computer plays this seat',cur==='bot'):''}${row('any','Anyone','Whoever joins with the code',cur==='any')}${P.map(p=>row(p.pid,p.name,'Gets an invite when you start',cur===p.pid)).join('')}</div>
+    ${ON.famOK?'':'<p class="note">Join a family to pick people by name.</p>'}
+    <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
+}
 function famSheetHTML(){
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
     <h2>Family</h2>${famPanelHTML()}
@@ -1252,7 +1267,8 @@ function setupHTML(){
       const n=cfg.on.n,arr=cfg.game==='arrisca';
       inner=`<div class="tchead"><span class="kicker">New game</span><button class="link" data-act="table">Rules</button></div>
         <div class="seg"><button data-act="onn" data-v="2" aria-pressed="${n===2}">${arr?'2 players':'1 on 1'}</button><button data-act="onn" data-v="4" aria-pressed="${n===4}">${arr?'4 players':'2 teams of 2'}</button></div>
-        ${n===4?`<div class="seats3">${[2,1,3].map(i=>`<button class="seat3 ${i===2&&!arr?'ours':''}" data-act="onperson" data-i="${i}" data-v="${cfg.on.person[i]?0:1}"><small>${['','Left',arr?'Across':'Partner','Right'][i]}</small><b>${cfg.on.person[i]?'Person':'Bot'}</b></button>`).join('')}</div>`:''}
+        <div class="seats3 ${n===2?'one':''}">${(n===2?[1]:[2,1,3]).map(i=>{const r=cfg.on.res[i],bot=!cfg.on.person[i]&&n===4;
+          return `<button class="seat3 ${i===2&&!arr&&n===4?'ours':''}" data-act="oseat" data-i="${i}"><small>${n===2?'Opponent':['','Left',arr?'Across':'Partner','Right'][i]}</small><b>${bot?'Bot':r?esc(r.name):'Anyone'}</b></button>`}).join('')}</div>
         <p class="rline">${esc(rulesLine())}</p>`;
       cta=`<button class="deal" data-act="create">Start a game</button>`;
     }
@@ -1281,7 +1297,7 @@ function onlineWaitHTML(){
   const d=ON.data;
   let inner;
   if(d&&d.status==='waiting'){
-    const rows=d.seats.map((x,i)=>`<div><span>${x.bot?esc(x.name):x.uid?esc(x.name):'<i>waiting…</i>'}</span><small>${i===ON.seat?'you':x.bot?'bot':d.n===4&&d.game!=='arrisca'?(i%2===ON.seat%2?'partner':'other team'):'opponent'}</small></div>`).join('');
+    const rows=d.seats.map((x,i)=>`<div><span>${x.bot?esc(x.name):x.uid?esc(x.name):x.res?esc(x.rname||'Invited')+' <i>invited</i>':'<i>waiting…</i>'}</span><small>${i===ON.seat?'you':x.bot?'bot':d.n===4&&d.game!=='arrisca'?(i%2===ON.seat%2?'partner':'other team'):'opponent'}</small></div>`).join('');
     const fam=invitePanelHTML(d);
     inner=`${fam}
     <h3>${fam?'Or send the code':'Game code'}</h3><div class="code" id="game-code">${esc(d.code)}</div>
@@ -1676,12 +1692,15 @@ async function createOnline(){
     let code,ref;
     for(let t=0;t<6;t++){code=mkCode();ref=ON.db.doc('games/'+code);const s=await ref.get();if(!s.exists)break}
     const n=cfg.on.n;
-    const seats=n===2?[{uid:ON.uid,name:nick,pid:prof.pid,bot:false},{uid:null,name:'',bot:false}]
-      :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,pid:prof.pid,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false}:{uid:null,name:BOTS[i-1],bot:true});
+    const rs=i=>{const r=cfg.on.res[i];return r&&ON.famOK?{res:r.pid,rname:r.name}:{}};
+    const seats=n===2?[{uid:ON.uid,name:nick,pid:prof.pid,bot:false},{uid:null,name:'',bot:false,...rs(1)}]
+      :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,pid:prof.pid,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false,...rs(i)}:{uid:null,name:BOTS[i-1],bot:true});
     const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),arrisca:aOpts(),hints:hintCap(),bots:botLvl()}};
     startIfFull(d);
     await ref.set(clean(d));ON.db.track(code);ON.mine=[clean(d)].concat((ON.mine||[]).filter(x=>x.code!==code));rememberCode(code);
-    loadNames();attach(ref);
+    loadNames();
+    seats.forEach(x=>{if(x.res)invite(x.res,{code,game:d.game})});
+    attach(ref);
   }catch(e){ON.msg=errMsg(e);render()}
 }
 async function joinOnline(raw,seatChoice){
@@ -1693,15 +1712,17 @@ async function joinOnline(raw,seatChoice){
     let d=normalize(clean(s.data()));
     if(d.members.includes(ON.uid)){ON.pick=null;attach(ref);return}
     const nick=needNick();if(!nick)return;
-    const open=d.seats.map((x,i)=>!x.bot&&!x.uid?i:-1).filter(i=>i>=0);
-    if(!open.length){ON.msg='That game is full.';ON.pick=null;render();return}
+    const mineSeat=d.seats.findIndex(x=>!x.bot&&!x.uid&&x.res&&x.res===prof.pid);
+    if(mineSeat>=0&&seatChoice==null)seatChoice=mineSeat;
+    const open=d.seats.map((x,i)=>!x.bot&&!x.uid&&(!x.res||x.res===prof.pid)?i:-1).filter(i=>i>=0);
+    if(!open.length){ON.msg=d.seats.some(x=>!x.bot&&!x.uid&&x.res)?'The open seats are saved for other people.':'That game is full.';ON.pick=null;render();return}
     if(seatChoice==null&&open.length>1&&d.n===4&&d.game!=='arrisca'){ON.pick={code,d,open};ON.msg='';render();return}
     const seat=seatChoice!=null?seatChoice:open[0];
     let fail='';
     const res=await ref.transact(cur=>{
       fail='';const d=normalize(cur);
       if(d.members.includes(ON.uid))return d;
-      if(d.seats[seat].uid||d.seats[seat].bot){fail='taken';return undefined}
+      if(d.seats[seat].uid||d.seats[seat].bot||(d.seats[seat].res&&d.seats[seat].res!==prof.pid)){fail='taken';return undefined}
       d.seats[seat]={uid:ON.uid,name:nick,pid:prof.pid,bot:false};d.members=[...d.members,ON.uid];
       startIfFull(d);d.rev=(d.rev||0)+1;d.updatedAt=Date.now();return d;
     });
@@ -1846,6 +1867,12 @@ app.addEventListener('click',e=>{
     case 'human':cfg.seats[+t.dataset.i].human=t.dataset.v==='1';saveCfg();break;
     case 'onn':cfg.on.n=+t.dataset.v;saveCfg();break;
     case 'onperson':cfg.on.person[+t.dataset.i]=t.dataset.v==='1';saveCfg();break;
+    case 'oseat':ON.seatPick=+t.dataset.i;sheet='oseat';break;
+    case 'oset':{const i=ON.seatPick,v=t.dataset.v;
+      if(v==='bot'){cfg.on.person[i]=false;delete cfg.on.res[i]}
+      else if(v==='any'){cfg.on.person[i]=true;delete cfg.on.res[i]}
+      else{cfg.on.person[i]=true;Object.keys(cfg.on.res).forEach(k=>{if(cfg.on.res[k]&&cfg.on.res[k].pid===v)delete cfg.on.res[k]});cfg.on.res[i]={pid:v,name:t.dataset.name}}
+      saveCfg();sheet=null;break}
     case 'target':cfg.target=+t.dataset.v;saveCfg();break;
     case 'sweeps':cfg.sweeps=t.dataset.v==='1';saveCfg();break;
     case 'rules':showRules=true;break;
