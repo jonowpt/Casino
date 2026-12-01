@@ -1206,3 +1206,4 @@ body.fxend #app .overlay{visibility:hidden}
 .note.ver{font-size:11px;text-align:center;opacity:.7}
 :root[data-skin="pixel"] .mlist,:root[data-skin="pixel"] .tg,:root[data-skin="pixel"] .swt,:root[data-skin="pixel"] .swt i{border-radius:0}
 .sheet .mlist,.sheet .tgrid,.sheet .tg,.sheet .mrow{flex-shrink:0}
+.note.ver .link{font-size:11px;text-decoration:underline}
