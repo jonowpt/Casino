@@ -639,6 +639,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [49,['The little house at the top of the table now says Leave. Tap it to step away. Your game waits for you on the home screen.']],
   [48,['A game you are still waiting on now shows at the top of Your games.']],
   [47,['Nine new endings when a game finishes: end credits, a champion belt, a high score screen, a mic drop, and for losing a Continue countdown, a sad trombone, a storm cloud, a tumbleweed and a record scratch.','Pick your favourites in Settings, or leave it on Surprise me. Tap to skip any of them.']],
   [46,['Play as many games as you like at once. Everything you started shows under Your games on the home screen, offline and online.','Moments! Do something special in a game and a medal pops up. Collect them under Leaderboard, then Trophies.','The Christmas Cup 2026 is on. Win games against the family until the 31st.','See who is ahead of who under Leaderboard, then Rivals.']],
@@ -1073,7 +1074,7 @@ const ICON={
   back:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>`,
   bulb:`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z"/></svg>`};
 function menuHTML(hint=''){
-  return `<div class="menu">${hint}<button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button><button class="ib" data-act="quit" aria-label="${online?'Home':'Home, your game is saved'}">${ICON.home}</button></div>`;
+  return `<div class="menu">${hint}<button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button><button class="ib leave" data-act="quit" aria-label="${online?'Leave table':'Leave table, your game is saved'}">${ICON.home}<span>Leave</span></button></div>`;
 }
 const avColor=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return ['#b8432f','#2f6f8f','#6a8f2f','#8f5a2f','#7a3f8f','#2f8f6f','#8f2f52'][h%7]};
 const avL=(n,cls='')=>`<span class="av ${cls}" style="background:${avColor(n||'?')}">${esc((n||'?').trim().charAt(0).toUpperCase())}</span>`;

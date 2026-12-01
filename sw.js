@@ -1,7 +1,7 @@
 // Bump VERSION on every release so phones pick up the new files.
 // cache:'reload' skips the browser HTTP cache, otherwise a new worker can store the old index.html.
-const VERSION = 'cartas-48';
-const SHELL = ['./', 'index.html', 'app.css?v=48', 'config.js?v=48', 'moments.js?v=48', 'logic.js?v=48', 'bisca.js?v=48', 'bisca-ui.js?v=48', 'arrisca.js?v=48', 'arrisca-ui.js?v=48', 'fx.js?v=48', 'celebrate.js?v=48', 'faces.js?v=48', 'ui.js?v=48', 'fb.js?v=48',
+const VERSION = 'cartas-49';
+const SHELL = ['./', 'index.html', 'app.css?v=49', 'config.js?v=49', 'moments.js?v=49', 'logic.js?v=49', 'bisca.js?v=49', 'bisca-ui.js?v=49', 'arrisca.js?v=49', 'arrisca-ui.js?v=49', 'fx.js?v=49', 'celebrate.js?v=49', 'faces.js?v=49', 'ui.js?v=49', 'fb.js?v=49',
   'manifest.webmanifest', 'icons/cartas-192.png', 'icons/cartas-512.png', 'icons/badge-96.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => {

@@ -1167,3 +1167,6 @@ body.fxend #app .overlay{visibility:hidden}
 .chips button{padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--text);background:color-mix(in srgb, var(--text) 8%, transparent)}
 .chips button[aria-pressed="true"]{background:var(--text);color:var(--panel)}
 :root[data-skin="pixel"] .chips button{border-radius:0}
+
+.ib.leave{width:auto;min-width:0;padding:0 10px;gap:5px;display:inline-flex;align-items:center;justify-content:center}
+.ib.leave span{font-size:12px;font-weight:700;letter-spacing:.02em}
