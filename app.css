@@ -1178,3 +1178,13 @@ body.fxend #app .overlay{visibility:hidden}
 .tabs button svg{display:block}
 .tabs .cuptab{color:#e0b24a}
 .tabs .cuptab span{color:#e0b24a}
+
+/* christmas cup sparkle */
+.tabs .cuptab{position:relative;overflow:visible}
+.tabs .cuptab svg{animation:cupglow 2.4s ease-in-out infinite}
+.tabs .cuptab::before,.tabs .cuptab::after{content:"\2726";position:absolute;color:#fff3b0;font-size:11px;pointer-events:none;opacity:0;text-shadow:0 0 6px #ffd84a}
+.tabs .cuptab::before{left:18%;top:6px;animation:twk 2.2s ease-in-out infinite}
+.tabs .cuptab::after{right:16%;top:14px;font-size:9px;animation:twk 2.2s 1.1s ease-in-out infinite}
+@keyframes cupglow{0%,100%{filter:drop-shadow(0 0 1px rgba(255,216,74,.2))}50%{filter:drop-shadow(0 0 7px rgba(255,216,74,.95))}}
+@keyframes twk{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1.2) rotate(35deg)}}
+@media (prefers-reduced-motion:reduce){.tabs .cuptab svg,.tabs .cuptab::before,.tabs .cuptab::after{animation:none}}

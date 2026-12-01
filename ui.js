@@ -341,7 +341,7 @@ async function cancelGame(){
   cancelArm=false;const code=d.code;
   try{
     await Promise.all(familyPeople().map(p=>ON.db.dropInvite(p.pid,code)));
-    if(ON.db.deleteGame)await ON.db.deleteGame(code);
+    ON.keep=null;if(ON.db.deleteGame)await ON.db.deleteGame(code);
   }catch(e){}
   delete ON.invited[code];leaveOnline();
 }
@@ -648,6 +648,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [52,['The Christmas Cup trophy sparkles. A game you are waiting on stays in Your games when you go Home.']],
   [51,['The tabs are icons now. In December the Christmas Cup trophy sits next to the Leaderboard.']],
   [50,['Online games you made or joined are found again even if the list is slow, and if it cannot load you see why.']],
   [49,['The little house at the top of the table now says Leave. Tap it to step away. Your game waits for you on the home screen.']],
@@ -1538,7 +1539,7 @@ function famPanelHTML(){
     <div class="seatrow"><span class="pos"><b>${esc(fam.name)}</b>${fam.n||1} ${fam.n===1?'phone':'phones'} joined${famOwner()?' · you started it':''}</span></div>
     <div class="seatrow"><span class="pos"><b>Code: <span class="famcode">${esc(fam.code)}</span></b>Send it to family so they can join</span><button class="btn" data-act="famshare">Share</button></div>
     ${FAM.msg?`<p class="note">${esc(FAM.msg)}</p>`:''}
-    <p class="note">Phone ID: <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>
+    <p class="note">Version ${APPV} · Phone ID: <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>
     <div class="seatrow"><span class="pos"><b>Leave family</b>You lose the family board</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
 }
 function rememberCode(c){try{const a=JSON.parse(localStorage.getItem('cartas-oncodes')||'[]').filter(x=>x!==c);a.unshift(c);localStorage.setItem('cartas-oncodes',JSON.stringify(a.slice(0,8)))}catch(e){}}
@@ -1554,6 +1555,7 @@ async function loadMine(){
     extra.forEach(d=>{if(d&&(d.status==='waiting'||d.status==='playing')&&(d.members||[]).includes(ON.uid))list.push(d)});
     
   }catch(e){}
+  if(ON.keep&&ON.keep.status==='waiting'&&!list.some(d=>d.code===ON.keep.code))list.push(ON.keep);
   ON.mine=list;if(screen==='setup'){softRender();autoResume()}
   loadInvites();
 }
@@ -1696,7 +1698,9 @@ function botCheck(){
     },isB()?1100:1300);
   },isA()?900+Math.min(3,S.steps||0)*380+(S.boom?1300:0):isB()&&S&&!S.trick.length&&S.lastTrick?1600:1000);
 }
-function leaveOnline(){detach();screen='setup';S=null;render();loadMine()}
+function leaveOnline(){
+  const g=ON.data;if(g&&g.code&&g.status==='waiting'){ON.keep=g;ON.mine=[g].concat((ON.mine||[]).filter(x=>x.code!==g.code))}
+  detach();screen='setup';S=null;render();loadMine()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&online)fetchLatest()});
 
 /* ---------- events ---------- */
