@@ -362,31 +362,186 @@ function turnBannerHTML(){
   return `<div class="turnbanner">${g.map(d=>{const seat=d.seats.findIndex(x=>x.uid===ON.uid);const others=d.seats.filter((x,i)=>i!==seat&&!x.bot).map(x=>x.name).filter(Boolean).join(', ');
     return `<button class="tbrow" data-act="resume" data-code="${esc(d.code)}"><span><b>Your turn</b> in ${GNAME[d.game]||'Casino'}${others?' with '+esc(others):''}</span><em>Play</em></button>`}).join('')}</div>`;
 }
-/* ---------- offline games survive closing the app ---------- */
-// Saved after every render of an offline game; dropped when it ends or you quit.
-const SAVEK='cartas-game';
-function saveLocal(){
-  if(online||screen!=='game'||!S||!prof)return;
-  try{
-    if(S.phase==='over'){localStorage.removeItem(SAVEK);return}
-    const o=clean(S);o.pending=null;delete o.revealed;
-    localStorage.setItem(SAVEK,JSON.stringify({at:Date.now(),s:o}));
+/* ---------- several offline games at once, saved on this phone ---------- */
+// Every offline game is saved after each render and listed on the home screen next to any online games.
+const SAVEK='cartas-games';
+let binArm=null,gamesAll=false;
+function gamesLoad(){
+  let a=[];try{a=JSON.parse(localStorage.getItem(SAVEK)||'[]')||[]}catch(e){}
+  try{ // the single save from v45
+    const old=JSON.parse(localStorage.getItem('cartas-game')||'null');
+    if(old&&old.s){old.s.gid=old.s.gid||Math.random().toString(36).slice(2,10);a.push({id:old.s.gid,at:old.at,s:old.s})}
+    if(old!==null||localStorage.getItem('cartas-game')!==null){localStorage.removeItem('cartas-game');gamesSave(a)}
   }catch(e){}
+  return a.filter(g=>g&&g.s&&g.id&&g.s.phase!=='over'&&Date.now()-g.at<30*864e5);
 }
-function dropLocal(){try{localStorage.removeItem(SAVEK)}catch(e){}}
-function savedLocal(){
-  try{const v=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!v||!v.s||v.s.phase==='over'||Date.now()-v.at>30*864e5)return null;return v}catch(e){return null}
+function gamesSave(a){try{localStorage.setItem(SAVEK,JSON.stringify(a.slice(-8)))}catch(e){}}
+function saveLocal(){
+  if(online||screen!=='game'||!S||!prof||!S.gid)return;
+  const a=gamesLoad().filter(g=>g.id!==S.gid);
+  if(S.phase!=='over'){const o=clean(S);o.pending=null;delete o.revealed;a.push({id:S.gid,at:Date.now(),s:o})}
+  gamesSave(a);
 }
-function resumeBannerHTML(){
-  const v=savedLocal();if(!v||online)return '';
-  const g=v.s.game||'casino',others=(v.s.names||[]).filter((n,i)=>i&&v.s.humans&&v.s.humans[i]).join(', ');
-  return `<div class="turnbanner"><div class="tbrow"><span><b>Carry on ${GNAME[g]||'Casino'}</b><small>${others?'with '+esc(others)+' · ':''}${when(v.at)}</small></span><span class="tbbtns"><button class="link" data-act="dropLocal">Bin it</button><button class="tbgo" data-act="resumeLocal">Play</button></span></div></div>`;
+function dropLocal(id){gamesSave(gamesLoad().filter(g=>g.id!==id))}
+function playLocal(id){
+  const g=gamesLoad().find(x=>x.id===id);if(!g)return;
+  S=g.s;S.pending=null;online=false;screen='game';resetSel();sheet=null;
+  try{render();tick()}catch(e){dropLocal(id);S=null;screen='setup';render()}
 }
-function resumeLocal(){
-  const v=savedLocal();if(!v)return;
-  S=v.s;S.pending=null;online=false;screen='game';resetSel();sheet=null;
-  try{render();tick()}catch(e){dropLocal();S=null;screen='setup';render()}
+const GGLYPH={casino:'♦',bisca:'♥',arrisca:'7'};
+// One list for everything in progress: offline games on this phone and online games with the family.
+function gamesHTML(){
+  const rows=[];
+  gamesLoad().forEach(g=>{
+    const s=g.s,gm=s.game||'casino',others=(s.names||[]).filter((n,i)=>i&&s.humans&&s.humans[i]);
+    const sc=gm==='bisca'?s.games:s.scores,vals=Object.keys(sc||{}).sort().map(k=>sc[k]);
+    rows.push({k:1,at:g.at,h:`<div class="grow"><span class="gic g-${gm}">${GGLYPH[gm]}</span><span class="gt"><b>${GNAME[gm]} offline</b><small>${others.length?'with '+esc(others.join(', ')):'against the bots'} · deal ${s.dealNo} · ${vals.join(' to ')}</small></span><span class="gbt"><button class="link" data-act="binLocal" data-id="${esc(g.id)}">${binArm===g.id?'Sure?':'Bin'}</button><button class="tbgo" data-act="playLocal" data-id="${esc(g.id)}">Play</button></span></div>`});
+  });
+  if(ON.ready&&ON.mine)ON.mine.map(normalize).filter(d=>d.status==='playing'||d.status==='waiting').forEach(d=>{
+    const seat=d.seats.findIndex(x=>x.uid===ON.uid),gm=d.game||'casino';
+    const others=d.seats.filter((x,i)=>i!==seat&&!x.bot&&x.name).map(x=>x.name);
+    const mine=d.status==='playing'&&d.state&&d.state.phase==='play'&&d.state.turn===seat;
+    const t=d.status==='waiting'?`Waiting for players · code ${esc(d.code)}`:mine?'<i class="yt">Your turn</i>':`Waiting for ${esc((d.seats[d.state&&d.state.turn]||{}).name||'a player')}`;
+    rows.push({k:mine?0:2,at:0,h:`<div class="grow ${mine?'yours':''}"><span class="gic g-${gm}">${GGLYPH[gm]}</span><span class="gt"><b>${GNAME[gm]} online${others.length?' with '+esc(others.join(', ')):''}</b><small>${t}</small></span><span class="gbt"><button class="tbgo" data-act="resume" data-code="${esc(d.code)}">${mine?'Play':'Open'}</button></span></div>`});
+  });
+  if(!rows.length)return '';
+  rows.sort((a,b)=>a.k-b.k||b.at-a.at);
+  const shown=gamesAll?rows:rows.slice(0,3),more=rows.length-3;
+  return `<section class="tcard games"><div class="tchead"><span class="kicker">Your games</span>${more>0?`<button class="link" data-act="gamesAll">${gamesAll?'Show less':'Show all '+rows.length}</button>`:''}</div>${shown.map(r=>r.h).join('')}</section>`;
 }
+
+/* ---------- moments: toasts at the table ---------- */
+let momSeen={gid:null,n:0},momQ=[],momBusy=false;
+function momCheck(){
+  if(screen!=='game'||!S||!S.gid)return;
+  const n=(S.moms||[]).length;
+  if(momSeen.gid!==S.gid){momSeen={gid:S.gid,n};return} // opening a game never replays old ones
+  if(n>momSeen.n){momQ.push(...S.moms.slice(momSeen.n).map(m=>({k:m.k,who:seatName(m.seat),me:m.seat===viewerSeat()})));momSeen.n=n;momPump()}
+  else momSeen.n=n;
+}
+function momPump(){
+  if(momBusy||!momQ.length)return;
+  const m=momQ.shift(),d=MOMS[m.k];if(!d)return momPump();
+  momBusy=true;
+  let el=document.getElementById('mom');
+  if(!el){el=document.createElement('div');el.id='mom';el.setAttribute('role','status');document.body.appendChild(el)}
+  el.className='momtoast t'+d.t;
+  el.innerHTML=`${medalSVG(m.k,52)}<span><small>${esc(m.who)}</small><b>${d.n}</b><em>${d.h}</em></span>`;
+  void el.offsetWidth;el.classList.add('show');
+  setTimeout(()=>{el.classList.remove('show');setTimeout(()=>{momBusy=false;momPump()},400)},3400);
+}
+// Medals earned in this deal (or the whole game) for the score sheet.
+function momStrip(all){
+  const L=(S.moms||[]).filter(m=>all||m.d===S.dealNo);if(!L.length)return '';
+  const by={};L.forEach(m=>{const k=m.k+'|'+m.seat;by[k]=(by[k]||{k:m.k,seat:m.seat,n:0});by[k].n++});
+  return `<div class="momstrip">${Object.values(by).map(o=>`<span class="mchip t${MOMS[o.k].t}">${medalSVG(o.k,28)}<span><b>${MOMS[o.k].n}${o.n>1?' ×'+o.n:''}</b><small>${esc(seatName(o.seat))}</small></span></span>`).join('')}</div>`;
+}
+
+/* ---------- head to head, seasons, titles, trophies: all worked out from the results the family already shares ---------- */
+const humanCount=r=>(r.players||[]).filter(p=>p.human).length;
+function h2h(me,extra){
+  const R=new Map(),rs=allResults();
+  if(extra&&!rs.some(r=>r.gid===extra.gid))rs.push(extra);
+  for(const r of rs){
+    if(humanCount(r)<2)continue;
+    const mine=r.players.find(p=>p.human&&personKey(p)===me);if(!mine)continue;
+    for(const p of r.players){
+      if(!p.human||p.unit===mine.unit)continue;const k=personKey(p);if(k===me)continue;
+      const o=R.get(k)||{key:k,name:shownName(p),w:0,l:0,d:0};
+      if(r.winner===mine.unit)o.w++;else if(r.winner===p.unit)o.l++;else o.d++;
+      R.set(k,o);
+    }
+  }
+  return [...R.values()].sort((a,b)=>(b.w+b.l+b.d)-(a.w+a.l+a.d));
+}
+function rivalLine(){
+  if(!prof||!S||!S.result||humanCount({players:S.humans.map(h=>({human:h}))})<2)return '';
+  const me=prof.pid,v=online?ON.seat:0;if(v<0)return '';
+  const rec=h2h(me,resultRecord()),mine=unitOf(v);
+  const seats=[...Array(S.n).keys()].filter(i=>S.humans[i]&&unitOf(i)!==mine).slice(0,2);
+  const lines=seats.map(i=>{const o=rec.find(x=>x.key===seatPid(i)||x.key===('n:'+nameKey(seatName(i))));if(!o)return '';
+    const n=esc(seatName(i));return o.w>o.l?`You lead ${n} ${o.w} to ${o.l}`:o.l>o.w?`${n} leads you ${o.l} to ${o.w}`:`All square with ${n}, ${o.w} each`}).filter(Boolean);
+  return lines.length?`<div class="rival">${lines.join('<br>')}</div>`:'';
+}
+const seasonKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const seasonName=k=>{const [y,m]=k.split('-');return m==='12'?`Christmas Cup ${y}`:new Date(+y,+m-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})};
+const seasonEnd=k=>{const [y,m]=k.split('-');return new Date(+y,+m,1).getTime()};
+function seasonTable(key){
+  const P=new Map();
+  for(const r of allResults()){
+    if(seasonKey(r.at)!==key||humanCount(r)<2)continue;
+    for(const p of r.players){
+      if(!p.human||!nameKey(p.name))continue;const k=personKey(p),g=r.game||'casino';
+      const o=P.get(k)||{key:k,name:shownName(p),p:0,w:0,g:{}};o.p++;
+      if(r.winner===p.unit){o.w++;o.g[g]=(o.g[g]||0)+1}
+      P.set(k,o);
+    }
+  }
+  return [...P.values()].sort((a,b)=>b.w-a.w||(b.w/b.p)-(a.w/a.p)||b.p-a.p);
+}
+const seasonChamp=T=>T.length&&T[0].p>=3&&T[0].w>=1?T[0]:null;
+function pastSeasons(){
+  const now=seasonKey(Date.now()),ks=new Set();
+  allResults().forEach(r=>{const k=seasonKey(r.at);if(k<now&&humanCount(r)>=2)ks.add(k)});
+  return [...ks].sort().reverse().map(k=>({key:k,champ:seasonChamp(seasonTable(k))})).filter(s=>s.champ);
+}
+function momCounts(season){
+  const C=new Map();
+  for(const r of allResults()){
+    if(humanCount(r)<2||!r.mom||(season&&seasonKey(r.at)!==season))continue;
+    for(const m of r.mom){const k=personKey(m),o=C.get(k)||{};o[m.k]=(o[m.k]||0)+1;C.set(k,o)}
+  }
+  return C;
+}
+// Titles you hold this month: a unique leader in each category.
+function titleMap(){
+  const key=seasonKey(Date.now()),T=seasonTable(key),out=new Map(),dec=key.endsWith('-12');
+  const add=(k,t)=>{if(!out.has(k))out.set(k,[]);out.get(k).push(t)};
+  const top=(arr,f,min,t)=>{const s=arr.map(o=>[o,f(o)]).filter(x=>x[1]>=min).sort((a,b)=>b[1]-a[1]);if(s.length&&(s.length===1||s[0][1]>s[1][1]))add(s[0][0].key,t)};
+  top(T,o=>o.p>=3?o.w:0,2,dec?'Cup leader':'Table champion');
+  top(T,o=>o.g.casino||0,2,'Casino boss');top(T,o=>o.g.bisca||0,2,'Rei da Bisca');top(T,o=>o.g.arrisca||0,2,'Arrisca gambler');
+  const M=momCounts(key);top([...M].map(([k,v])=>({key:k,n:Object.values(v).reduce((a,b)=>a+b,0)})),o=>o.n,3,'Trophy hunter');
+  const st=new Map();
+  for(const r of allResults()){if(humanCount(r)<2)continue;for(const p of r.players){if(!p.human)continue;const k=personKey(p);st.set(k,r.winner===p.unit?(st.get(k)||0)+1:0)}}
+  st.forEach((n,k)=>{if(n>=3)add(k,'On fire')});
+  return out;
+}
+const titleChips=k=>{const t=(titleMap().get(k)||[]).slice(0,2);return t.length?`<span class="ttls">${t.map(x=>`<em class="ttl">${x}</em>`).join('')}</span>`:''};
+function seasonCardHTML(){
+  const key=seasonKey(Date.now()),T=seasonTable(key),dec=key.endsWith('-12'),me=prof&&prof.pid;
+  const left=Math.max(0,Math.ceil((seasonEnd(key)-Date.now())/864e5));
+  const rows=T.slice(0,3).map((o,i)=>`<li class="${o.key===me?'me-row':''}"><span class="rank">${i+1}</span>${av(o.name)}<span class="ln"><b>${esc(o.name)}</b><small>${o.p} played${o.p<3?' · needs 3 to count':''}</small></span><span class="wins"><b>${o.w}</b><small>won</small></span></li>`).join('');
+  const past=pastSeasons().slice(0,6);
+  return `<section class="tcard season ${dec?'cup':''}"><div class="seahead">${cupSVG(dec?54:44)}<div><span class="kicker">${dec?'Christmas special':'This month'}</span><h3>${esc(seasonName(key))}</h3><small>${left} day${left===1?'':'s'} left · wins against family only</small></div></div>
+    ${rows?`<ol class="board">${rows}</ol>`:`<p class="note">${dec?'The Christmas Cup is on. Play the family, win games, and climb the table until the 31st.':'A new month, a clean table. Win games against the family to lead it.'}</p>`}
+    ${past.length?`<div class="hof"><h4>Hall of fame</h4>${past.map(s=>`<div><span>${cupSVG(18)}${esc(seasonName(s.key))}</span><b>${esc(s.champ.name)}</b><small>${s.champ.w} wins</small></div>`).join('')}</div>`:''}</section>`;
+}
+// A slim banner on the home screen all December.
+function cupBannerHTML(){
+  const key=seasonKey(Date.now());if(!key.endsWith('-12')||!prof)return '';
+  const T=seasonTable(key),i=T.findIndex(o=>o.key===prof.pid),left=Math.max(0,Math.ceil((seasonEnd(key)-Date.now())/864e5));
+  const ord=n=>n+(['th','st','nd','rd'][(n%10>3||(n%100>10&&n%100<14))?0:n%10]);
+  const line=!T.length?'Win games against the family to get on the table':i<0?'Play a game with the family to get on the table':i===0?(T.length>1?`You lead by ${T[0].w-T[1].w} win${T[0].w-T[1].w===1?'':'s'}`:'You lead'):`You are ${ord(i+1)}, ${T[0].w-T[i].w} win${T[0].w-T[i].w===1?'':'s'} behind ${esc(T[0].name)}`;
+  return `<button class="cupbar" data-act="board">${cupSVG(40)}<span><b>Christmas Cup 2026</b><small>${line} · ${left} days left</small></span><em>Table</em></button>`;
+}
+function shelfHTML(){
+  const me=prof&&prof.pid,mine=(momCounts().get(me))||{};
+  const got=Object.keys(MOMS).filter(k=>mine[k]).length,cups=pastSeasons().filter(s=>s.champ.key===me).length;
+  const grp=[['casino','Casino'],['bisca','Bisca'],['arrisca','Arrisca'],['any','Any game']];
+  return `<section class="tcard shelf"><div class="tchead"><span class="kicker">Your trophies</span><span class="count">${got} of ${Object.keys(MOMS).length}</span></div>
+    ${cups?`<p class="cups">${cupSVG(22)} ${cups} season${cups>1?'s':''} won</p>`:''}
+    ${grp.map(([g,t])=>`<h4>${t}</h4><div class="medals">${Object.keys(MOMS).filter(k=>MOMS[k].g===g).map(k=>{const n=mine[k]||0;
+      return `<div class="mtile ${n?'on':'off'} t${MOMS[k].t}">${medalSVG(k,46,!n)}<b>${MOMS[k].n}</b><small>${n?(n>1?'Earned ×'+n:'Earned'):MOMS[k].h}</small></div>`}).join('')}</div>`).join('')}
+    <p class="note">Moments pop up in every game, but only count here when you play with at least one other person.</p></section>`;
+}
+function rivalsHTML(){
+  const me=prof&&prof.pid,R=h2h(me);
+  const rows=R.length?R.map(o=>{const t=o.w+o.l+o.d,pct=t?Math.round(100*o.w/t):0;
+    return `<div class="rv"><div class="rvt"><b>${esc(o.name)}</b><span class="${o.w>o.l?'up':o.w<o.l?'down':''}">${o.w}–${o.l}${o.d?` · ${o.d} other`:''}</span></div><div class="rvbar"><i style="width:${pct}%"></i></div><small>${o.w>o.l?'You lead':o.w<o.l?'You trail':'All square'} · ${t} game${t>1?'s':''}</small></div>`}).join('')
+    :'<p class="note">Nothing yet. Finish a game against someone in the family and your record shows up here.</p>';
+  return `<section class="tcard"><div class="tchead"><span class="kicker">Head to head</span></div>${rows}<p class="note">Your wins against each person, all time.</p></section>`;
+}
+
 let autoTurn=/[?&]turn/.test(location.search);
 if(autoTurn)try{history.replaceState(null,'',location.pathname)}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='turn'){autoTurn=true;if(!online)loadMine()}});
@@ -478,6 +633,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [46,['Play as many games as you like at once. Everything you started shows under Your games on the home screen, offline and online.','Moments! Do something special in a game and a medal pops up. Collect them under Leaderboard, then Trophies.','The Christmas Cup 2026 is on. Win games against the family until the 31st.','See who is ahead of who under Leaderboard, then Rivals.']],
   [45,['Closed the app in the middle of a game? It waits for you now. Tap Play on the home screen to carry on.','Names don\'t get cut short at the top of the table any more.']],
   [42,['Cartas now counts how the app gets used (your name, visits and games played) so Jono can see what to fix. Only Jono can see it.']],
   [40,['Families! The leaderboard, invites and turn alerts are now private to your family. Join with the code your family sends you, under Settings or the Leaderboard tab.']],
@@ -605,7 +761,7 @@ function resultRecord(){
   return {gid:S.gid,at:Date.now(),game:S.game||'casino',teams:!!S.teams,n:S.n,to:bis?S.matchTo:S.target,
     players:[...Array(S.n).keys()].map(i=>({name:seatName(i),human:!!S.humans[i],unit:unitOf(i),pid:seatPid(i)})),
     scores:U.map(u=>bis?S.games[u]:S.scores[u]),winner:S.result.winner,online:!!online,by:prof?prof.name:'',
-    startedAt:S.startedAt||null,mins:S.startedAt?Math.round((Date.now()-S.startedAt)/60000):null,skin};
+    mom:(S.moms||[]).map(m=>({k:m.k,name:seatName(m.seat),pid:seatPid(m.seat)})),startedAt:S.startedAt||null,mins:S.startedAt?Math.round((Date.now()-S.startedAt)/60000):null,skin};
 }
 function queueLoad(){try{return JSON.parse(localStorage.getItem('cartas-results-q'))||[]}catch(e){return []}}
 function queueSave(q){try{localStorage.setItem('cartas-results-q',JSON.stringify(q.slice(-60)))}catch(e){}}
@@ -633,7 +789,7 @@ function loadBoard(force){
     if((homeTab==='board'&&screen==='setup')||!prof)render();
   }).catch(()=>{});
 }
-let boardFilter='all';
+let boardFilter='all',boardView='table';
 let nameOverrides=null; // pid -> {name, at} from Firebase names/
 try{nameOverrides=JSON.parse(localStorage.getItem('cartas-names'))||{}}catch(e){nameOverrides={}}
 let people=null; // cache of familyPeople()
@@ -690,10 +846,14 @@ function boardHTML(){
   loadBoard();
   const rows=boardStats(),me=prof&&prof.pid;
   const f=(v,t)=>`<button data-act="bfilter" data-v="${v}" aria-pressed="${boardFilter===v}">${t}</button>`;
-  const table=rows.length?`<ol class="board">${rows.map((o,i)=>`<li class="${o.key===me?'me-row':''}"><span class="rank">${i===0&&o.w?'★':i+1}</span>${av(o.name)}<span class="ln"><b>${esc(o.name)}</b><small>${o.p} played · ${Math.round(100*o.w/o.p)}%${o.best?` · best ${o.best}`:''}${o.bestStreak>1?` · streak ${o.bestStreak}`:''}</small></span><span class="wins"><b>${o.w}</b><small>won</small></span></li>`).join('')}</ol>`
+  const vw=(v,t)=>`<button data-act="bview" data-v="${v}" aria-pressed="${boardView===v}">${t}</button>`;
+  const table=rows.length?`<ol class="board">${rows.map((o,i)=>`<li class="${o.key===me?'me-row':''}"><span class="rank">${i===0&&o.w?'★':i+1}</span>${av(o.name)}<span class="ln"><b>${esc(o.name)}</b><small>${o.p} played · ${Math.round(100*o.w/o.p)}%${o.best?` · best ${o.best}`:''}${o.bestStreak>1?` · streak ${o.bestStreak}`:''}</small>${titleChips(o.key)}</span><span class="wins"><b>${o.w}</b><small>won</small></span></li>`).join('')}</ol>`
     :`<p class="note">No games here yet. Finish a game and it shows up for the whole family.</p>`;
   const recent=allResults().filter(r=>boardFilter==='all'||(boardFilter==='people'?new Set(r.players.filter(p=>p.human).map(p=>p.unit)).size>1:r.game===boardFilter)).slice(-8).reverse();
-  return `<section class="tcard"><div class="tchead"><span class="kicker">Family leaderboard</span></div>
+  const head=`${seasonCardHTML()}<div class="seg bview">${vw('table','Table')}${vw('trophies','Trophies')}${vw('rivals','Rivals')}</div>`;
+  if(boardView==='trophies')return head+shelfHTML();
+  if(boardView==='rivals')return head+rivalsHTML();
+  return head+`<section class="tcard"><div class="tchead"><span class="kicker">All time</span></div>
     <div class="seg">${f('all','All')}${f('people','People')}${f('casino','Casino')}${f('bisca','Bisca')}${f('arrisca','Arrisca')}</div>
     ${table}
     <p class="note">Everyone's games count, on one phone or online. Change your name any time; your wins stay with you.${!ON.db&&!ON.unavailable?' Connecting…':ON.unavailable?' Offline: games sync when you are back online.':''}</p></section>
@@ -790,7 +950,7 @@ function render(){
   if(prof&&screen==='game'&&S)h=h.replace('<div class="cloth"></div>','<div class="cloth"></div>'+emoHTML());
   app.className='app'+(prof&&screen==='game'&&S?' game'+(S.phase==='play'?'':' between'):' homeapp');
   app.innerHTML=h;
-  saveLocal();
+  saveLocal();momCheck();
   try{fxPlay(fxp)}catch(e){}
   fxRemember();
   try{endFx()}catch(e){document.body.classList.remove('fxend')}
@@ -892,7 +1052,7 @@ const ICON={
   back:`<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>`,
   bulb:`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z"/></svg>`};
 function menuHTML(hint=''){
-  return `<div class="menu">${hint}<button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button>${online?`<button class="ib" data-act="quit" aria-label="Home">${ICON.home}</button>`:quitArm?`<button class="ib arm" data-act="quit">Quit?</button>`:`<button class="ib" data-act="quit" aria-label="Quit to home">${ICON.home}</button>`}</div>`;
+  return `<div class="menu">${hint}<button class="ib" data-act="skins" aria-label="Change the look">${ICON.look}</button><button class="ib" data-act="rules" aria-label="Rules">${ICON.rules}</button><button class="ib" data-act="quit" aria-label="${online?'Home':'Home, your game is saved'}">${ICON.home}</button></div>`;
 }
 const avColor=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return ['#b8432f','#2f6f8f','#6a8f2f','#8f5a2f','#7a3f8f','#2f8f6f','#8f2f52'][h%7]};
 const avL=(n,cls='')=>`<span class="av ${cls}" style="background:${avColor(n||'?')}">${esc((n||'?').trim().charAt(0).toUpperCase())}</span>`;
@@ -977,7 +1137,7 @@ function faceSheetHTML(){
 }
 function settingsSheetHTML(){
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
-    <div class="profilehead"><button class="facebtn" data-act="face" aria-label="Make your face">${av(prof.name,'lg')}<span class="pen">✎</span></button><div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won on this phone</p></div></div>
+    <div class="profilehead"><button class="facebtn" data-act="face" aria-label="Make your face">${av(prof.name,'lg')}<span class="pen">✎</span></button><div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won</p>${titleChips(prof.pid)}</div></div>
     ${famPanelHTML()}
     <div class="panel"><h3>Your face</h3><div class="seatrow"><span class="pos"><b>${prof.face?'Change your face':'Make your face'}</b>Hats, hair, sunglasses. Everyone sees it at the table</span><button class="btn" data-act="face">${prof.face?'Change':'Make'}</button></div></div>
     ${alertsPanel()}
@@ -1000,7 +1160,7 @@ function setupHTML(){
     cta=`<button class="deal" data-act="start">Deal the cards</button>`;
   }else{
     let inner='';
-    if(ON.unavailable)inner=`<p class="note">Online play needs an internet connection. You can still play on this phone.</p><div class="actions left"><button class="btn" data-act="mode" data-v="local">Play on this phone</button></div>`;
+    if(ON.unavailable)inner=`<p class="note">Online play needs an internet connection. You can still play offline.</p><div class="actions left"><button class="btn" data-act="mode" data-v="local">Play offline</button></div>`;
     else if(!ON.ready)inner=`<p class="note">Connecting…</p>`;
     else if(ON.pick){
       const d=ON.pick.d,nm=i=>d.seats[i].bot?d.seats[i].name+' (bot)':(d.seats[i].name||'open seat');
@@ -1030,9 +1190,9 @@ function setupHTML(){
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
-    ${turnBannerHTML()}${resumeBannerHTML()}${famPromptHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
+    ${homeTab==='board'?'':gamesHTML()+cupBannerHTML()}${famPromptHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
     <div class="decks three">${gameCardHTML('casino')}${gameCardHTML('bisca')}${gameCardHTML('arrisca')}</div>
-    <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
+    <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">Play offline</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
     ${homeTab==='board'?(ON.famOK?boardHTML():famCardHTML()):(!local&&ON.ready&&!ON.famOK?famCardHTML():'')+body}
     <div class="dealbar"><button class="link" data-act="rules">How to play</button>${homeTab==='board'?'':cta}</div>
   </div>`;
@@ -1108,7 +1268,7 @@ function scorecardHTML(){
     <tr class="dealrow"><td>Deal</td>${R.totals.map(t=>`<td>+${t}</td>`).join('')}</tr>
     <tr class="game"><td>Total</td>${U.map((u,i)=>{const prev=S.scores[u]-R.totals[i];const now=S.scores[u];const txt=R.totals[i]?`<s>${prev}</s>${now}`:`${now}`;return `<td>${u===R.winner?`<span class="circled">${txt}</span>`:txt}</td>`}).join('')}</tr>
     </tbody></table>
-    <div class="note">${over?'Good game.':`First to ${S.target}. ${myU>=0?'':''}`}</div>
+    ${momStrip(over)}${over?rivalLine():''}<div class="note">${over?'Good game.':`First to ${S.target}.`}</div>
   </div>
   <div class="row">${over?`<button class="btn ghost homebtn" data-act="${online?'leave':'setup'}">${ICON.home}Home</button><button class="btn primary big" data-act="rematch">Play again</button>`:`<button class="btn primary big" data-act="next" ${ON.busy?'disabled':''}>Deal again</button>`}</div>
   </div></div>`;
@@ -1324,7 +1484,7 @@ function famShare(){
 }
 // Card shown wherever a family is needed but you're not in one yet.
 function famCardHTML(){
-  if(!ON.ready)return `<section class="tcard"><p class="note">${ON.unavailable?'The leaderboard needs the internet. Games you finish now still count: they get added once you are back online.':'Connecting...'}</p>${ON.unavailable?'<div class="actions left"><button class="btn" data-act="mode" data-v="local">Play on this phone</button></div>':''}</section>`;
+  if(!ON.ready)return `<section class="tcard"><p class="note">${ON.unavailable?'The leaderboard needs the internet. Games you finish now still count: they get added once you are back online.':'Connecting...'}</p>${ON.unavailable?'<div class="actions left"><button class="btn" data-act="mode" data-v="local">Play offline</button></div>':''}</section>`;
   return `<section class="tcard famcard"><div class="tchead"><span class="kicker">Your family</span></div>
     <p class="note">The leaderboard, invites and turn alerts are just for your family. Join with the code someone sent you, or start your own.</p>
     <div class="joinrow"><input class="txt" id="fam-code" placeholder="Family code" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="Family code"><button class="btn primary" data-act="famjoin" ${FAM.busy?'disabled':''}>Join</button></div>
@@ -1346,7 +1506,7 @@ function famPanelHTML(){
     <div class="seatrow"><span class="pos"><b>Code: <span class="famcode">${esc(fam.code)}</span></b>Send it to family so they can join</span><button class="btn" data-act="famshare">Share</button></div>
     ${FAM.msg?`<p class="note">${esc(FAM.msg)}</p>`:''}
     <p class="note">Phone ID: <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>
-    <div class="seatrow"><span class="pos"><b>Leave family</b>Your games on this phone stay. You stop seeing the family leaderboard.</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
+    <div class="seatrow"><span class="pos"><b>Leave family</b>Your games stay. You stop seeing the family leaderboard.</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
 }
 async function loadMine(){
   if(!ON.ready)return;
@@ -1622,6 +1782,8 @@ app.addEventListener('click',e=>{
     case 'hints':cfg.hints=+t.dataset.v;saveCfg();break;
     case 'stats':sheet='stats';statsData=null;if(!ON.famOK)statsAll=true;break;
     case 'usage':sheet=null;screen='usage';statsData=null;if(!ON.famOK)statsAll=true;window.scrollTo(0,0);break;
+    case 'gamesAll':gamesAll=!gamesAll;break;
+    case 'bview':boardView=t.dataset.v;break;
     case 'statsReload':statsData=null;break;
     case 'usageMe':usageHideMe=!usageHideMe;try{localStorage.setItem('cartas-usage-me',usageHideMe?'1':'0')}catch(e){}break;
     case 'statsScope':statsAll=t.dataset.v==='1';statsData=null;break;
@@ -1639,13 +1801,12 @@ app.addEventListener('click',e=>{
       if(online){const hc=S.hintCap??-1;if(isA())aNew({n:S.n,names:S.names,humans:S.humans,target:S.target});else if(isB())bNew({n:S.n,teams:S.teams,names:S.names,humans:S.humans,hs:S.hs,swap2:S.swap2,follow:S.follow,matchTo:S.matchTo});else newGame({n:S.n,teams:S.teams,sweeps:S.sweepsOn,target:S.target,names:S.names,humans:S.humans});stamp(hc);resetSel();render();pushState()}
       else{localNewGame();resetSel();render();tick()}
       return;
-    case 'setup':if(S&&!online&&S.phase==='over')dropLocal();screen='setup';S=null;clearTimeout(timer);break;
-    case 'resumeLocal':resumeLocal();return;
-    case 'dropLocal':dropLocal();break;
+    case 'setup':screen='setup';S=null;clearTimeout(timer);break;
+    case 'playLocal':playLocal(t.dataset.id);return;
+    case 'binLocal':{const id=t.dataset.id;if(binArm===id){binArm=null;dropLocal(id)}else{binArm=id;setTimeout(()=>{if(binArm===id){binArm=null;if(screen==='setup')softRender()}},2500)}break}
     case 'quit':
       if(online){leaveOnline();return}
-      if(!quitArm){quitArm=true;render();setTimeout(()=>{if(quitArm){quitArm=false;if(screen==='game')render()}},2500);return}
-      quitArm=false;dropLocal();screen='setup';S=null;clearTimeout(timer);break;
+      saveLocal();screen='setup';S=null;clearTimeout(timer);break;
   }
   render();
 });

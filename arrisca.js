@@ -75,12 +75,13 @@ function aFlip(s,c,t){
     if(aNums(r).some(x=>x.v===c.v)){
       if(aHasSC(r)){
         const i=r.cards.findIndex(x=>x.k==='a'&&x.a==='sc');
-        S.discard.push(r.cards.splice(i,1)[0],c);addLog(`${nm} flipped a second ${c.v}. Saved by the Second Chance!`);S.boom=1;return;
+        S.discard.push(r.cards.splice(i,1)[0],c);addLog(`${nm} flipped a second ${c.v}. Saved by the Second Chance!`);S.boom=1;momAdd(s,'saved');return;
       }
-      r.cards.push(c);r.st='bust';S.boom=1;r.dup=c.id;addLog(`${nm} flipped a second ${c.v}. Bust!`);return;
+      const was=aPts(r);
+      r.cards.push(c);r.st='bust';S.boom=1;r.dup=c.id;if(was>=35)momAdd(s,'flames');addLog(`${nm} flipped a second ${c.v}. Bust!`);return;
     }
     r.cards.push(c);
-    if(aUniq(r)>=7){r.st='seven';S.q.forEach(x=>S.discard.push(...x.held));S.q=[];addLog(`${nm} has seven different numbers! +15 and the round ends.`)}
+    if(aUniq(r)>=7){r.st='seven';momAdd(s,'lucky7');S.q.forEach(x=>S.discard.push(...x.held));S.q=[];addLog(`${nm} has seven different numbers! +15 and the round ends.`)}
     return;
   }
   r.cards.push(c);
@@ -126,6 +127,8 @@ function aEnd(){
   U.forEach((u,i)=>S.scores[u]+=pts[i]);
   const top=Math.max(...U.map(u=>S.scores[u])),lead=U.filter(u=>S.scores[u]===top);
   const over=top>=S.target&&lead.length===1;
+  U.forEach((u,i)=>{if(S.rows[u].st==='stay'&&pts[i]>=50)momAdd(u,'nerves')});
+  momTrack();if(over)momFinish(lead[0]);
   S.result={pts,winner:over?lead[0]:-1};S.phase=over?'over':'dealEnd';S.need=null;S.choice=null;
   const best=Math.max(...pts);
   addLog(best>0?`${U.filter((u,i)=>pts[i]===best).map(seatName).join(' and ')} scored best this round with ${best}.`:'Nobody scored this round.');

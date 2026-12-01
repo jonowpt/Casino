@@ -85,7 +85,7 @@ function aScorecardHTML(){
     <tr class="dealrow"><td>Round</td>${R.pts.map(p=>`<td>${p?'+'+p:'–'}</td>`).join('')}</tr>
     <tr class="game"><td>Total</td>${U.map((u,i)=>{const now=S.scores[u],prev=now-R.pts[i];const txt=R.pts[i]?`<s>${prev}</s>${now}`:`${now}`;return `<td>${u===R.winner?`<span class="circled">${txt}</span>`:txt}</td>`}).join('')}</tr>
     </tbody></table>
-    <div class="note">${over?'Good game.':`First to ${S.target}.`}</div>
+    ${momStrip(over)}${over?rivalLine():''}<div class="note">${over?'Good game.':`First to ${S.target}.`}</div>
   </div>
   <div class="row">${over?`<button class="btn ghost homebtn" data-act="${online?'leave':'setup'}">${ICON.home}Home</button><button class="btn primary big" data-act="rematch">Play again</button>`:`<button class="btn primary big" data-act="next" ${ON.busy?'disabled':''}>Next round</button>`}</div>
   </div></div>`;

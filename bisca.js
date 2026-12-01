@@ -76,6 +76,8 @@ function bApply(seat,m){
   if(S.trick.length<S.n){S.turn=(seat+1)%S.n;return}
   // Trick complete
   const wi=bWinnerIdx(S.trick),win=S.trick[wi].seat,u=unitOf(win),p=bTotal(S.trick.map(t=>t.card));
+  const wc=S.trick[wi].card;
+  if(wc.r===1&&wc.s===S.trumpSuit&&S.trick.some(t=>t.card.r===7&&t.card.s===S.trumpSuit))momAdd(win,'tiny');
   S.piles[u].push(...S.trick.map(t=>t.card));S.tricks[u]++;
   S.lastTrick={cards:S.trick,winner:win,pts:p};S.trick=[];
   addLog(`${seatName(win)} took the trick${p?` (${p})`:''}.`);
@@ -97,6 +99,8 @@ function bEnd(){
   });
   U.forEach((u,i)=>S.games[u]+=awards[i]);
   const lead=U.filter(u=>S.games[u]>=S.matchTo).sort((a,b)=>S.games[b]-S.games[a]);
+  U.forEach((u,i)=>{if(awards[i]===4)momUnit(u,'limpa');else if(pts[i]>=100)momUnit(u,'rout')});
+  momTrack();if(lead.length)momFinish(lead[0]);
   S.result={pts,awards,winner:lead.length?lead[0]:-1,hand:U[pts.indexOf(Math.max(...pts))]};
   if(pts[0]===pts[1])S.result.hand=-1;
   S.phase=lead.length?'over':'dealEnd';

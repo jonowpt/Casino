@@ -156,7 +156,9 @@ function applyMove(seat,m){
     const cards=[m.card,...items.flatMap(itemCards)];
     S.piles[unitOf(seat)].push(...cards);S.lastCap=seat;
     let msg=`${who} took ${items.map(descItem).join(', ')} with ${lbl(m.card)}.`;
-    if(S.table.length===0&&!lastPlay){S.sweeps[unitOf(seat)]++;msg+=' Clariza!'}
+    if(S.table.length===0&&!lastPlay){S.sweeps[unitOf(seat)]++;msg+=' Clariza!';if(cards.length>=5)momAdd(seat,'sweep')}
+    if(items.some(it=>it.type==='build'&&unitOf(it.owner)!==unitOf(seat)))momAdd(seat,'stolen');
+    if(items.some(it=>it.type==='build'&&it.multiple))momAdd(seat,'double');
     addLog(msg);
   }else if(m.type==='build'){
     const cards=[...items.flatMap(itemCards),m.card];
@@ -178,6 +180,7 @@ function endDeal(){
   if(S.table.length){
     const seat=S.lastCap>=0?S.lastCap:S.dealer;
     const cards=S.table.flatMap(itemCards);
+    if(cards.some(c=>c.id==='D10'))momAdd(seat,'menina');
     S.piles[unitOf(seat)].push(...cards);
     addLog(`${seatName(seat)} collects the last ${cards.length} card${cards.length>1?'s':''} on the table.`);
     S.table=[];
@@ -202,6 +205,8 @@ function endDeal(){
   const g=U.map(u=>S.scores[u]),mx=Math.max(...g);
   let winner=-1;
   if(mx>=S.target&&g.filter(x=>x===mx).length===1)winner=U[g.indexOf(mx)];
+  U.forEach((u,i)=>{const base=rows.filter(r=>r.label!=='Clarizas').reduce((a,r)=>a+r.pts[i],0);if(base>=11&&S.sweeps[u]>=2)momUnit(u,'perfect');if(ac[i]===4)momUnit(u,'aces');if(sp[i]>=11)momUnit(u,'spades')});
+  momTrack();if(winner>=0)momFinish(winner);
   S.result={rows,totals,winner};
   S.phase=winner>=0?'over':'dealEnd';
 }

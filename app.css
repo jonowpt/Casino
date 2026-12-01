@@ -1070,3 +1070,93 @@ body.fxend #app .overlay{visibility:hidden}
 /* between deals the score sheet has its own buttons */
 .app.between .actions{visibility:hidden}
 .tbrow span small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+
+/* ---------- Your games list ---------- */
+.games{gap:6px}
+.grow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid color-mix(in srgb, var(--text) 8%, transparent)}
+.games .tchead+.grow{border-top:0}
+.grow.yours{background:linear-gradient(90deg,color-mix(in srgb, var(--go) 22%, transparent),transparent);margin:0 -16px;padding:10px 16px;border-radius:12px;border-top:0}
+.gic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:19px;flex:none;background:#f3ecdc;color:#222;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
+.gic.g-casino,.gic.g-bisca{color:#b3263b}
+.gic.g-arrisca{color:#1a7f7a}
+.gt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
+.gt b{font-size:15px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gt small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gt .yt{font-style:normal;font-weight:800;color:var(--gold)}
+.gbt{display:flex;align-items:center;gap:10px;flex:none}
+.gbt .link{font-size:13px}
+
+/* ---------- moment toast ---------- */
+.momtoast{position:fixed;z-index:60;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translate(-50%,-30px) scale(.9);opacity:0;pointer-events:none;
+  display:flex;align-items:center;gap:12px;padding:10px 18px 10px 12px;border-radius:16px;max-width:min(92vw,360px);color:#fff;
+  background:linear-gradient(135deg,#2b2118,#161210);box-shadow:0 12px 30px rgba(0,0,0,.55),inset 0 0 0 2px var(--mc,#c58a1c);transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .3s}
+.momtoast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.momtoast.t1{--mc:#c98a4b}.momtoast.t2{--mc:#cfd5e0}.momtoast.t3{--mc:#f2c14e}.momtoast.t4{--mc:#ff5d73}
+.momtoast .medal{flex:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+.momtoast.show .medal{animation:medalpop .7s .1s both}
+@keyframes medalpop{0%{transform:scale(.3) rotate(-30deg)}60%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+.momtoast span{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.momtoast small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mc);font-weight:700}
+.momtoast b{font-size:18px;font-weight:800}
+.momtoast em{font-style:normal;font-size:12px;color:#d9d0c2}
+:root[data-skin="pixel"] .momtoast{border-radius:0;font-family:'Silkscreen',monospace}
+@media (prefers-reduced-motion: reduce){.momtoast,.momtoast.show .medal{transition:none;animation:none}}
+
+/* medals on the score sheet */
+.momstrip{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 2px}
+.mchip{display:flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border-radius:999px;background:rgba(0,0,0,.07);font-family:var(--f-body);color:var(--ink)}
+.mchip span{display:flex;flex-direction:column;line-height:1.1;text-align:left}
+.mchip b{font-size:12px}.mchip small{font-size:10px;color:var(--ink-soft)}
+.rival{font-family:var(--f-hand);font-size:calc(17px * var(--hand-scale));text-align:center;color:var(--ink);margin:6px 0 2px;line-height:1.25}
+
+/* ---------- seasons and the Christmas Cup ---------- */
+.season{gap:10px}
+.seahead{display:flex;align-items:center;gap:14px}
+.seahead h3{margin:2px 0 0;font-size:20px;font-weight:800;color:var(--text)}
+.seahead small{font-size:12px;color:var(--muted)}
+.season .board li:first-child .rank{font-size:16px}
+.season.cup{background:linear-gradient(160deg,#1c4a30 0%,#12301f 60%,#0f2418 100%);color:#f7efe0;box-shadow:inset 0 0 0 2px #c58a1c,0 8px 24px rgba(0,0,0,.4);position:relative;overflow:hidden}
+.season.cup::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 12% 0%,rgba(255,228,143,.25),transparent 45%),repeating-linear-gradient(45deg,transparent 0 14px,rgba(255,255,255,.025) 14px 28px);pointer-events:none}
+.season.cup>*{position:relative}
+.season.cup .kicker{color:#ffe48f}.season.cup h3{color:#fff}.season.cup small,.season.cup .note{color:#cfe3d4}
+.season.cup .ln b{color:#fff}.season.cup .board li{border-color:rgba(255,255,255,.12)}.season.cup .board .wins b{color:#ffe48f}.season.cup .board li.me-row .ln b{color:#ffe48f}
+.hof{border-top:1px solid color-mix(in srgb, currentColor 18%, transparent);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.hof h4,.shelf h4{margin:2px 0;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;opacity:.7}
+.hof div{display:flex;align-items:center;gap:8px;font-size:13px}
+.hof div span{display:flex;align-items:center;gap:6px;flex:1;opacity:.8}
+.hof small{opacity:.7}
+.cupbar{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;border-radius:16px;background:linear-gradient(135deg,#1c4a30,#12301f);color:#f7efe0;box-shadow:inset 0 0 0 2px #c58a1c;width:100%}
+.cupbar span{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
+.cupbar b{font-size:15px;color:#ffe48f}.cupbar small{font-size:12px;color:#cfe3d4}
+.cupbar em{font-style:normal;font-weight:800;font-size:13px;padding:6px 12px;border-radius:999px;background:#c58a1c;color:#2a1a00;flex:none}
+:root[data-skin="pixel"] .cupbar,:root[data-skin="pixel"] .season.cup,:root[data-skin="pixel"] .grow.yours{border-radius:0}
+
+/* titles */
+.ttls{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.ttl{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,#ffe48f,#c58a1c);color:#3a2600}
+:root[data-skin="pixel"] .ttl{border-radius:0}
+
+/* trophies */
+.bview{margin:2px 0}
+.shelf .tchead{align-items:center}.shelf .count{font-size:13px;font-weight:700;color:var(--gold)}
+.cups{display:flex;align-items:center;gap:8px;margin:0;font-weight:700;color:var(--gold)}
+.medals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mtile{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:10px 6px 8px;border-radius:14px;background:color-mix(in srgb, var(--text) 6%, transparent)}
+.mtile b{font-size:12px;line-height:1.15;color:var(--text)}
+.mtile small{font-size:10px;line-height:1.25;color:var(--muted)}
+.mtile.off{color:var(--muted)}.mtile.off b{color:var(--muted)}
+.mtile.on{background:color-mix(in srgb, var(--gold) 12%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent)}
+.mtile.on small{color:var(--gold);font-weight:700}
+.mtile.on .medal{filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
+:root[data-skin="pixel"] .mtile{border-radius:0}
+
+/* rivals */
+.rv{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid color-mix(in srgb, var(--text) 8%, transparent)}
+.tchead+.rv{border-top:0}
+.rvt{display:flex;justify-content:space-between;align-items:baseline}
+.rvt b{font-size:15px;color:var(--text)}.rvt span{font-weight:800;font-variant-numeric:tabular-nums;color:var(--muted)}
+.rvt .up{color:#4cc16a}.rvt .down{color:#e0707a}
+.rvbar{height:8px;border-radius:99px;background:color-mix(in srgb,#e0707a 55%, transparent);overflow:hidden}
+.rvbar i{display:block;height:100%;background:#4cc16a;border-radius:99px}
+.rv small{font-size:12px;color:var(--muted)}
+:root[data-skin="pixel"] .rvbar,:root[data-skin="pixel"] .rvbar i{border-radius:0}

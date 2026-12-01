@@ -75,7 +75,7 @@ function bScorecardHTML(){
     <tr class="dealrow"><td>This hand</td>${R.awards.map(a=>`<td>${a?`+${a} game${a>1?'s':''}`:'–'}</td>`).join('')}</tr>
     <tr class="game"><td>Games</td>${U.map((u,i)=>{const now=S.games[u],prev=now-R.awards[i];const txt=R.awards[i]?`<s>${prev}</s>${now}`:`${now}`;return `<td>${u===R.winner?`<span class="circled">${txt}</span>`:txt}</td>`}).join('')}</tr>
     </tbody></table>
-    <div class="note">${R.hand<0?'60 all, nobody scores.':over?'Good game.':`61 wins a game, 91 wins two. First to ${S.matchTo}.`}</div>
+    ${momStrip(over)}${over?rivalLine():''}<div class="note">${R.hand<0?'60 all, nobody scores.':over?'Good game.':`61 wins a game, 91 wins two. First to ${S.matchTo}.`}</div>
   </div>
   <div class="row">${over?`<button class="btn ghost homebtn" data-act="${online?'leave':'setup'}">${ICON.home}Home</button><button class="btn primary big" data-act="rematch">Play again</button>`:`<button class="btn primary big" data-act="next" ${ON.busy?'disabled':''}>Deal again</button>`}</div>
   </div></div>`;
