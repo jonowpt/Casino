@@ -339,7 +339,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .scoretab .u i{font-style:normal;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .scoretab .u b{flex:none}
 /* 3 or 4 players without teams: 2x2 grid so the tab never runs under the icons */
-.scoretab.many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;row-gap:0;padding:3px 8px;font-size:calc(14px * var(--hand-scale))}
+.scoretab.many{display:grid;grid-template-columns:repeat(2,minmax(0,auto));column-gap:8px;row-gap:0;padding:3px 8px;font-size:calc(14px * var(--hand-scale))}
 .scoretab.many b{font-size:1.15em}
 .scoretab.many small{display:none}
 .top .scoretab{overflow:hidden;flex:0 1 auto}
@@ -388,6 +388,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .seat.turn{box-shadow:0 0 0 3px var(--gold), 0 0 22px 6px color-mix(in srgb, var(--gold) 55%, transparent)}
 .p-t{top:10px;left:50%;transform:translateX(-50%)}
 .p-b{bottom:10px;left:50%;transform:translateX(-50%)}
+/* left:50% only leaves half the felt to size into, so names got cut short with room to spare */
+.p-t,.p-b{width:max-content;max-width:calc(100% - 20px)}
 .p-l{left:6px;top:50%;transform:translateY(-50%);flex-direction:column;gap:2px;max-width:58px;text-align:center;padding:6px 4px}
 .p-r{right:6px;top:50%;transform:translateY(-50%);flex-direction:column;gap:2px;max-width:58px;text-align:center;padding:6px 4px}
 .p-l .nm,.p-r .nm{white-space:normal;font-size:calc(13px * var(--hand-scale))}
@@ -1064,3 +1066,7 @@ body.fxend #app .overlay{visibility:hidden}
 /* App usage screen (admins) */
 .usage .panel>.seg+.btn{align-self:flex-start}
 .usage .rrow span{font-weight:600}
+
+/* between deals the score sheet has its own buttons */
+.app.between .actions{visibility:hidden}
+.tbrow span small{display:block;color:var(--muted);font-size:12px;font-weight:400}

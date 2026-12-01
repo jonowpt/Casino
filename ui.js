@@ -362,6 +362,31 @@ function turnBannerHTML(){
   return `<div class="turnbanner">${g.map(d=>{const seat=d.seats.findIndex(x=>x.uid===ON.uid);const others=d.seats.filter((x,i)=>i!==seat&&!x.bot).map(x=>x.name).filter(Boolean).join(', ');
     return `<button class="tbrow" data-act="resume" data-code="${esc(d.code)}"><span><b>Your turn</b> in ${GNAME[d.game]||'Casino'}${others?' with '+esc(others):''}</span><em>Play</em></button>`}).join('')}</div>`;
 }
+/* ---------- offline games survive closing the app ---------- */
+// Saved after every render of an offline game; dropped when it ends or you quit.
+const SAVEK='cartas-game';
+function saveLocal(){
+  if(online||screen!=='game'||!S||!prof)return;
+  try{
+    if(S.phase==='over'){localStorage.removeItem(SAVEK);return}
+    const o=clean(S);o.pending=null;delete o.revealed;
+    localStorage.setItem(SAVEK,JSON.stringify({at:Date.now(),s:o}));
+  }catch(e){}
+}
+function dropLocal(){try{localStorage.removeItem(SAVEK)}catch(e){}}
+function savedLocal(){
+  try{const v=JSON.parse(localStorage.getItem(SAVEK)||'null');if(!v||!v.s||v.s.phase==='over'||Date.now()-v.at>30*864e5)return null;return v}catch(e){return null}
+}
+function resumeBannerHTML(){
+  const v=savedLocal();if(!v||online)return '';
+  const g=v.s.game||'casino',others=(v.s.names||[]).filter((n,i)=>i&&v.s.humans&&v.s.humans[i]).join(', ');
+  return `<div class="turnbanner"><div class="tbrow"><span><b>Carry on ${GNAME[g]||'Casino'}</b><small>${others?'with '+esc(others)+' · ':''}${when(v.at)}</small></span><span class="tbbtns"><button class="link" data-act="dropLocal">Bin it</button><button class="tbgo" data-act="resumeLocal">Play</button></span></div></div>`;
+}
+function resumeLocal(){
+  const v=savedLocal();if(!v)return;
+  S=v.s;S.pending=null;online=false;screen='game';resetSel();sheet=null;
+  try{render();tick()}catch(e){dropLocal();S=null;screen='setup';render()}
+}
 let autoTurn=/[?&]turn/.test(location.search);
 if(autoTurn)try{history.replaceState(null,'',location.pathname)}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='turn'){autoTurn=true;if(!online)loadMine()}});
@@ -453,6 +478,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [45,['Closed the app in the middle of a game? It waits for you now. Tap Play on the home screen to carry on.','Names don\'t get cut short at the top of the table any more.']],
   [42,['Cartas now counts how the app gets used (your name, visits and games played) so Jono can see what to fix. Only Jono can see it.']],
   [40,['Families! The leaderboard, invites and turn alerts are now private to your family. Join with the code your family sends you, under Settings or the Leaderboard tab.']],
   [39,['New face styles: Blocky (made of squares) and Cut-out (like paper). Find them under Style when you make your face.','New Pixel look for the whole app. Try it under Look in Settings.']],
@@ -762,8 +788,9 @@ function render(){
   if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${({bisca:BRULES,arrisca:ARULES})[S?(S.game||'casino'):cfg.game]||RULES}<div class="row"><button class="btn" data-act="tipsReset">${tipsSeen.length?'Show the tips again':'Tips are on'}</button><button class="btn" data-act="feedback">Send feedback</button><button class="btn" data-act="news">What's new</button><button class="btn primary" data-act="closeRules">Got it</button></div><p class="note" style="text-align:center">Cartas version ${APPV}</p></div></div>`;
   recordResult();
   if(prof&&screen==='game'&&S)h=h.replace('<div class="cloth"></div>','<div class="cloth"></div>'+emoHTML());
-  app.className='app'+(prof&&screen==='game'&&S?' game':' homeapp');
+  app.className='app'+(prof&&screen==='game'&&S?' game'+(S.phase==='play'?'':' between'):' homeapp');
   app.innerHTML=h;
+  saveLocal();
   try{fxPlay(fxp)}catch(e){}
   fxRemember();
   try{endFx()}catch(e){document.body.classList.remove('fxend')}
@@ -973,7 +1000,7 @@ function setupHTML(){
     cta=`<button class="deal" data-act="start">Deal the cards</button>`;
   }else{
     let inner='';
-    if(ON.unavailable)inner=`<p class="note">Online play needs an internet connection. You can still play on this phone.</p>`;
+    if(ON.unavailable)inner=`<p class="note">Online play needs an internet connection. You can still play on this phone.</p><div class="actions left"><button class="btn" data-act="mode" data-v="local">Play on this phone</button></div>`;
     else if(!ON.ready)inner=`<p class="note">Connecting…</p>`;
     else if(ON.pick){
       const d=ON.pick.d,nm=i=>d.seats[i].bot?d.seats[i].name+' (bot)':(d.seats[i].name||'open seat');
@@ -1003,7 +1030,7 @@ function setupHTML(){
   return `<div class="home">
     <header class="hbar"><span class="brand">Cartas</span>
       <button class="me" data-act="settings" aria-label="Settings and profile">${av(prof.name)}<span class="mt"><b>${esc(prof.name)}</b><small>${wonTotal()} won</small></span><span class="gear">${GEAR}</span></button></header>
-    ${turnBannerHTML()}${famPromptHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
+    ${turnBannerHTML()}${resumeBannerHTML()}${famPromptHTML()}${inviteBannerHTML()}${alertsLostHTML()}${installBannerHTML()}
     <div class="decks three">${gameCardHTML('casino')}${gameCardHTML('bisca')}${gameCardHTML('arrisca')}</div>
     <div class="tabs" role="tablist"><button role="tab" data-act="mode" data-v="local" aria-selected="${local&&homeTab!=='board'}">On this phone</button><button role="tab" data-act="mode" data-v="online" aria-selected="${!local&&homeTab!=='board'}">Online</button><button role="tab" data-act="board" aria-selected="${homeTab==='board'}">Leaderboard</button></div>
     ${homeTab==='board'?(ON.famOK?boardHTML():famCardHTML()):(!local&&ON.ready&&!ON.famOK?famCardHTML():'')+body}
@@ -1297,7 +1324,7 @@ function famShare(){
 }
 // Card shown wherever a family is needed but you're not in one yet.
 function famCardHTML(){
-  if(!ON.ready)return `<section class="tcard"><p class="note">${ON.unavailable?'Families need the internet. You can still play on this phone.':'Connecting...'}</p></section>`;
+  if(!ON.ready)return `<section class="tcard"><p class="note">${ON.unavailable?'The leaderboard needs the internet. Games you finish now still count: they get added once you are back online.':'Connecting...'}</p>${ON.unavailable?'<div class="actions left"><button class="btn" data-act="mode" data-v="local">Play on this phone</button></div>':''}</section>`;
   return `<section class="tcard famcard"><div class="tchead"><span class="kicker">Your family</span></div>
     <p class="note">The leaderboard, invites and turn alerts are just for your family. Join with the code someone sent you, or start your own.</p>
     <div class="joinrow"><input class="txt" id="fam-code" placeholder="Family code" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="Family code"><button class="btn primary" data-act="famjoin" ${FAM.busy?'disabled':''}>Join</button></div>
@@ -1612,11 +1639,13 @@ app.addEventListener('click',e=>{
       if(online){const hc=S.hintCap??-1;if(isA())aNew({n:S.n,names:S.names,humans:S.humans,target:S.target});else if(isB())bNew({n:S.n,teams:S.teams,names:S.names,humans:S.humans,hs:S.hs,swap2:S.swap2,follow:S.follow,matchTo:S.matchTo});else newGame({n:S.n,teams:S.teams,sweeps:S.sweepsOn,target:S.target,names:S.names,humans:S.humans});stamp(hc);resetSel();render();pushState()}
       else{localNewGame();resetSel();render();tick()}
       return;
-    case 'setup':screen='setup';S=null;clearTimeout(timer);break;
+    case 'setup':if(S&&!online&&S.phase==='over')dropLocal();screen='setup';S=null;clearTimeout(timer);break;
+    case 'resumeLocal':resumeLocal();return;
+    case 'dropLocal':dropLocal();break;
     case 'quit':
       if(online){leaveOnline();return}
       if(!quitArm){quitArm=true;render();setTimeout(()=>{if(quitArm){quitArm=false;if(screen==='game')render()}},2500);return}
-      quitArm=false;screen='setup';S=null;clearTimeout(timer);break;
+      quitArm=false;dropLocal();screen='setup';S=null;clearTimeout(timer);break;
   }
   render();
 });
