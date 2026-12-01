@@ -648,6 +648,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [58,['Settings shows your Phone ID at the bottom.']],
   [57,['If your phone ever gets wiped, joining your family again rebuilds your wins from the shared games.']],
   [56,['The home screen fits on one screen now, no more scrolling.']],
   [55,['Swiping back now steps back one screen instead of closing the app. It only closes from the home screen.']],
@@ -1215,6 +1216,7 @@ function settingsSheetHTML(){
     ${pushLost()?'<p class="note warn">Your phone switched alerts off. Flip Turn alerts back on.</p>':''}${pushMsg?`<p class="note warn">${esc(pushMsg)}</p>`:''}
     <div class="mlist">${isOwner()?mrow('usage','App usage'):famOwner()?mrow('stats','Family stats'):''}${mrow('feedback','Send feedback')}</div>
     ${statsPanel()}${installPanel()}
+    <p class="note ver">Phone ID <span class="famcode">${esc(ON.uid||"...")}</span></p>
     <p class="note ver">Version ${APPV} · <button class="link" data-act="checkupd">${esc(updMsg||'Check for updates')}</button></p>
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
 }
