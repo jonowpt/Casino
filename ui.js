@@ -251,7 +251,8 @@ const pushLost=()=>pushCan()&&cfg.alerts===true&&Notification.permission!=='gran
 let pushMsg='';
 const b64k=s=>{const p=(s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(p),c=>c.charCodeAt(0))};
 async function pushSubscribe(ask){
-  if(!pushCan()||!ON.famOK||!ON.db.savePush)return false;
+  if(!pushCan()||!ON.db||!ON.db.savePush)return false;
+  if(!ON.famOK){if(ask)pushMsg='Join your family first. Turn alerts are sent through your family.';return false}
   if(ask){const p=await Notification.requestPermission();if(p!=='granted'){pushMsg=p==='denied'?'Notifications are blocked for Cartas. Allow them in your phone\'s settings, then try again.':'';return false}}
   else if(Notification.permission!=='granted')return false;
   const reg=await navigator.serviceWorker.ready;
@@ -261,9 +262,9 @@ async function pushSubscribe(ask){
 async function alertsSet(on){
   pushMsg='';
   try{
-    if(on){if(await pushSubscribe(true)){cfg.alerts=true;saveCfg()}}
+    if(on){if(await pushSubscribe(true)){cfg.alerts=true;saveCfg()}else if(!pushMsg)pushMsg='Alerts did not switch on. Allow notifications for Cartas in your phone settings, then try again.'}
     else{cfg.alerts=false;saveCfg();if(ON.db&&ON.db.removePush)ON.db.removePush();const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}
-  }catch(e){pushMsg='Couldn\'t switch alerts on. Check the internet and try again.'}
+  }catch(e){pushMsg='Couldn\'t switch alerts on ('+String((e&&(e.name||e.message))||'error').slice(0,40)+'). Check the internet and try again.'}
   render();
 }
 function alertsPanel(){
@@ -655,6 +656,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [63,['Turn alerts now tell you why when they will not switch on.']],
   [62,['Host: you can remove someone from a seat while the game is waiting. A saved seat now also finds its person by name.']],
   [61,['The waiting screen warns you when someone is still on an old version of the app.']],
   [60,['When you start an online game you can pick who sits where: a bot, anyone with the code, or a family member by name. They get an invite straight away.']],
