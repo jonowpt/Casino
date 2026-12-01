@@ -374,7 +374,7 @@ function autoResume(){
 }
 
 /* ---------- stats: family owners get a sheet, admins get the App usage screen ---------- */
-let statsData=null,statsAll=false;
+let statsData=null,statsAll=false,usageHideMe=localStorage.getItem('cartas-usage-me')!=='0';
 const famName=()=>fam&&ON.famOK?fam.name:'';
 const statsOpen=()=>sheet==='stats'||screen==='usage';
 // Real dates and times, never "today": "Tue 1 Dec, 18:42"
@@ -397,7 +397,13 @@ function statsBody(full){
   const all=statsAll&&isOwner();
   if(statsData.err)return `<p class="note">Couldn't load the numbers. Check the internet connection and that the latest Firebase rules are published.</p>`;
   if(statsData.loading)return `<p class="note">Counting…</p>`;
-  const {res,starts,sess}=statsData,now=Date.now(),D=864e5,wk=now-7*D,mo=now-30*D;
+  let {res,starts,sess}=statsData;const now=Date.now(),D=864e5,wk=now-7*D,mo=now-30*D;
+  // Leave out Jono's testing: his visits, and games where he was the only person (vs bots). Games with other people still count.
+  const me=prof&&prof.pid,hideMe=isOwner()&&usageHideMe&&me;
+  if(hideMe){
+    const solo=r=>r.players?r.players.filter(x=>x.human).length<=1&&r.players.some(x=>x.human&&x.pid===me):r.pid===me&&(r.humans==null||r.humans<=1);
+    sess=sess.filter(o=>o.pid!==me);starts=starts.filter(o=>!(o.pid===me&&(o.humans||0)<=1));res=res.filter(r=>!solo(r));
+  }
   const done=new Set(res.map(r=>r.gid));
   const len=o=>Math.max(0,(o.end||0)-(o.start||0))/60000;
   const mins=a=>Math.round(a.reduce((x,o)=>x+len(o),0));
@@ -441,7 +447,7 @@ function statsSheetHTML(){
 function usageHTML(){
   if(!isOwner())return setupHTML();
   return `<div class="setup usage"><div class="hero"><div><h1>App usage</h1><p>${statsAll?'Everyone using Cartas':'Your family'}</p></div><button class="ib homeb" data-act="setup" aria-label="Home">${ICON.home}</button></div>
-    <div class="panel">${statsScopeHTML()}<button class="btn" data-act="statsReload">Refresh</button></div>
+    <div class="panel">${statsScopeHTML()}<div class="seatrow"><span class="pos"><b>Leave out my testing</b>Your own visits and games you played alone against bots. Games with other people still count</span><button class="chip" data-act="usageMe">${usageHideMe?'On':'Off'}</button></div><button class="btn" data-act="statsReload">Refresh</button></div>
     ${statsBody(true)}</div>`;
 }
 
@@ -1590,6 +1596,7 @@ app.addEventListener('click',e=>{
     case 'stats':sheet='stats';statsData=null;if(!ON.famOK)statsAll=true;break;
     case 'usage':sheet=null;screen='usage';statsData=null;if(!ON.famOK)statsAll=true;window.scrollTo(0,0);break;
     case 'statsReload':statsData=null;break;
+    case 'usageMe':usageHideMe=!usageHideMe;try{localStorage.setItem('cartas-usage-me',usageHideMe?'1':'0')}catch(e){}break;
     case 'statsScope':statsAll=t.dataset.v==='1';statsData=null;break;
     case 'alerts':alertsSet(t.dataset.v==='1');return;
     case 'bots':cfg.bots=+t.dataset.v;saveCfg();break;
