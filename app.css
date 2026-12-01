@@ -1188,3 +1188,21 @@ body.fxend #app .overlay{visibility:hidden}
 @keyframes cupglow{0%,100%{filter:drop-shadow(0 0 1px rgba(255,216,74,.2))}50%{filter:drop-shadow(0 0 7px rgba(255,216,74,.95))}}
 @keyframes twk{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1.2) rotate(35deg)}}
 @media (prefers-reduced-motion:reduce){.tabs .cuptab svg,.tabs .cuptab::before,.tabs .cuptab::after{animation:none}}
+
+/* settings: menu rows and switches */
+.mlist{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:color-mix(in srgb, var(--text) 7%, transparent)}
+.mlist.plain{padding:2px 12px}
+.mrow{display:flex;align-items:center;gap:8px;padding:13px 14px;text-align:left;font-size:15px;font-weight:600;color:var(--text);border-top:1px solid color-mix(in srgb, var(--text) 9%, transparent)}
+.mrow:first-child{border-top:0}
+.mrow span{flex:1}.mrow em{font-style:normal;font-size:13px;font-weight:500;color:var(--muted);max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow b{font-size:20px;color:var(--muted);line-height:1}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb, var(--text) 7%, transparent);text-align:left;color:var(--text);min-width:0}
+.tgl{display:flex;flex-direction:column;min-width:0}.tgl b{font-size:13px;font-weight:600;line-height:1.2}.tgl small{font-size:11px;color:var(--muted)}
+.swt{flex:none;width:36px;height:20px;border-radius:999px;background:color-mix(in srgb, var(--text) 24%, transparent);position:relative;transition:background .18s}
+.swt i{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .18s}
+.tg[aria-checked="true"] .swt{background:#3fae6a}
+.tg[aria-checked="true"] .swt i{transform:translateX(16px)}
+.note.ver{font-size:11px;text-align:center;opacity:.7}
+:root[data-skin="pixel"] .mlist,:root[data-skin="pixel"] .tg,:root[data-skin="pixel"] .swt,:root[data-skin="pixel"] .swt i{border-radius:0}
+.sheet .mlist,.sheet .tgrid,.sheet .tg,.sheet .mrow{flex-shrink:0}

@@ -648,6 +648,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [53,['Settings is tidier. Little switches, a Family menu, and the Look picker opens properly now.']],
   [52,['The Christmas Cup trophy sparkles. A game you are waiting on stays in Your games when you go Home.']],
   [51,['The tabs are icons now. In December the Christmas Cup trophy sits next to the Leaderboard.']],
   [50,['Online games you made or joined are found again even if the list is slow, and if it cannot load you see why.']],
@@ -972,12 +973,14 @@ function render(){
   else if(screen==='usage')h=usageHTML();
   else if(online&&!S)h=onlineWaitHTML();
   else h=gameHTML();
-  if(showSkins)h+=skinsHTML();
   if(sheet==='table'&&screen==='setup'&&prof)h+=tableSheetHTML();
   if(sheet==='settings'&&screen==='setup'&&prof)h+=settingsSheetHTML();
   if(sheet==='feedback'&&prof)h+=feedbackSheetHTML();
   if(sheet==='face'&&prof)h+=faceSheetHTML();
   if(sheet==='stats'&&prof)h+=statsSheetHTML();
+  if(sheet==='family'&&prof)h+=famSheetHTML();
+  if(sheet==='fx'&&prof)h+=fxSheetHTML();
+  if(showSkins)h+=skinsHTML();
   if(prof&&(sheet==='news'||(screen==='setup'&&!sheet&&!showRules&&!showSkins&&newsDue())))h+=newsHTML();
   if(showRules)h+=`<div class="overlay" data-act="closeRules"><div class="sheet" data-stop>${({bisca:BRULES,arrisca:ARULES})[S?(S.game||'casino'):cfg.game]||RULES}<div class="row"><button class="btn" data-act="tipsReset">${tipsSeen.length?'Show the tips again':'Tips are on'}</button><button class="btn" data-act="feedback">Send feedback</button><button class="btn" data-act="news">What's new</button><button class="btn primary" data-act="closeRules">Got it</button></div><p class="note" style="text-align:center">Cartas version ${APPV}</p></div></div>`;
   recordResult();
@@ -1169,21 +1172,29 @@ function faceSheetHTML(){
     <div class="fgrid">${opts}</div>${xmasNote}
     <div class="row"><button class="btn ghost" data-act="settings">Cancel</button><button class="btn primary" data-act="fsave">Save</button></div></div></div>`;
 }
+const sw=(act,on,label,sub)=>`<button class="tg" role="switch" aria-checked="${on}" data-act="${act}" data-v="${on?0:1}"><span class="tgl"><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span><i class="swt"><i></i></i></button>`;
+const mrow=(act,label,val,extra='')=>`<button class="mrow" data-act="${act}"${extra}><span>${label}</span><em>${val||''}</em><b aria-hidden="true">&#8250;</b></button>`;
 function settingsSheetHTML(){
+  const toggles=sw('buzz',cfg.buzz!==false&&canBuzz(),'Buzz',canBuzz()?'':'Not on iPhone')+sw('party',cfg.party!==false,'Animations')+(PUSHC.url&&pushCan()?sw('alerts',pushOn(),'Turn alerts',pushLost()?'Switched off':''):'');
   return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
     <div class="profilehead"><button class="facebtn" data-act="face" aria-label="Make your face">${av(prof.name,'lg')}<span class="pen">✎</span></button><div><h2>${esc(prof.name)}</h2><p class="note">${wonTotal()} games won</p>${titleChips(prof.pid)}</div></div>
-    ${famPanelHTML()}
-    <div class="panel"><h3>Your face</h3><div class="seatrow"><span class="pos"><b>${prof.face?'Change your face':'Make your face'}</b>Everyone sees it at the table</span><button class="btn" data-act="face">${prof.face?'Change':'Make'}</button></div></div>
-    ${alertsPanel()}
-    <div class="panel"><h3>Buzz on your turn</h3><div class="seg"><button data-act="buzz" data-v="1" aria-pressed="${cfg.buzz!==false}">On</button><button data-act="buzz" data-v="0" aria-pressed="${cfg.buzz===false}">Off</button></div>
-      <p class="note">${canBuzz()?'A quick buzz when it becomes your turn, in every game.':'This phone doesn\'t allow it. iPhones never let web apps vibrate; Android phones do.'}</p></div>
-    <div class="panel"><h3>Win and lose animations</h3><div class="seg"><button data-act="party" data-v="1" aria-pressed="${cfg.party!==false}">On</button><button data-act="party" data-v="0" aria-pressed="${cfg.party===false}">Off</button></div>
-      <p class="note">A short show when a game ends. Tap to skip.</p>${cfg.party===false?'':fxPickHTML()}</div>
-    ${lookPanel()}
-    ${isOwner()?`<div class="panel"><h3>App usage</h3><div class="seatrow"><span class="pos"><b>Who uses Cartas and when</b>Only you see this</span><button class="btn" data-act="usage">Open</button></div></div>`:famOwner()?`<div class="panel"><h3>Family stats</h3><div class="seatrow"><span class="pos"><b>How the app gets used</b>Players, games, quits</span><button class="btn" data-act="stats">Open</button></div></div>`:''}
-    <div class="panel"><h3>Feedback</h3><div class="seatrow"><span class="pos"><b>Tell Jono what you think</b>Bugs and ideas</span><button class="btn" data-act="feedback">Write</button></div></div>
+    <div class="mlist">${mrow('skins','Look',SKINS.find(k=>k.id===skin).name)}${mrow('face','Your face',prof.face?'':'Make one')}${mrow('fxsheet','Win and lose shows',cfg.party===false?'Off':'')}${mrow('famsheet','Family',fam&&ON.famOK?esc(fam.name):'Not joined')}</div>
+    <div class="tgrid">${toggles}</div>
+    ${pushLost()?'<p class="note warn">Your phone switched alerts off. Flip Turn alerts back on.</p>':''}${pushMsg?`<p class="note warn">${esc(pushMsg)}</p>`:''}
+    <div class="mlist">${isOwner()?mrow('usage','App usage'):famOwner()?mrow('stats','Family stats'):''}${mrow('feedback','Send feedback')}</div>
     ${statsPanel()}${installPanel()}
+    <p class="note ver">Version ${APPV}</p>
     <div class="row"><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
+}
+function famSheetHTML(){
+  return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
+    <h2>Family</h2>${famPanelHTML()}
+    <div class="row"><button class="btn ghost" data-act="settings">Back</button><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
+}
+function fxSheetHTML(){
+  return `<div class="overlay" data-act="closeSheet"><div class="sheet" data-stop>
+    <h2>Win and lose shows</h2><div class="tgrid">${sw('party',cfg.party!==false,'Animations')}</div>${cfg.party===false?'':fxPickHTML()}
+    <div class="row"><button class="btn ghost" data-act="settings">Back</button><button class="btn primary" data-act="closeSheet">Done</button></div></div></div>`;
 }
 function setupHTML(){
   const local=cfg.mode!=='online',bis=cfg.game==='bisca';
@@ -1534,13 +1545,12 @@ function famPromptHTML(){
   return '';
 }
 function famPanelHTML(){
-  if(!fam||!ON.famOK)return `<div class="panel"><h3>Family</h3>${famCardHTML()}</div>`;
-  return `<div class="panel"><h3>Family</h3>
-    <div class="seatrow"><span class="pos"><b>${esc(fam.name)}</b>${fam.n||1} ${fam.n===1?'phone':'phones'} joined${famOwner()?' · you started it':''}</span></div>
-    <div class="seatrow"><span class="pos"><b>Code: <span class="famcode">${esc(fam.code)}</span></b>Send it to family so they can join</span><button class="btn" data-act="famshare">Share</button></div>
+  if(!fam||!ON.famOK)return famCardHTML();
+  return `<div class="mlist plain"><div class="seatrow"><span class="pos"><b>${esc(fam.name)}</b>${fam.n||1} ${fam.n===1?'phone':'phones'}${famOwner()?' · you started it':''}</span></div>
+    <div class="seatrow"><span class="pos"><b>Code <span class="famcode">${esc(fam.code)}</span></b></span><button class="btn" data-act="famshare">Share</button></div></div>
     ${FAM.msg?`<p class="note">${esc(FAM.msg)}</p>`:''}
-    <p class="note">Version ${APPV} · Phone ID: <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>
-    <div class="seatrow"><span class="pos"><b>Leave family</b>You lose the family board</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
+    <div class="seatrow"><span class="pos"><b>Leave family</b>You lose the family board</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div>
+    <p class="note ver">Phone ID <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>`;
 }
 function rememberCode(c){try{const a=JSON.parse(localStorage.getItem('cartas-oncodes')||'[]').filter(x=>x!==c);a.unshift(c);localStorage.setItem('cartas-oncodes',JSON.stringify(a.slice(0,8)))}catch(e){}}
 async function loadMine(){
@@ -1759,6 +1769,8 @@ app.addEventListener('click',e=>{
     case 'rules':showRules=true;break;
     case 'table':sheet='table';break;
     case 'settings':sheet='settings';FAM.leave=false;break;
+    case 'famsheet':sheet='family';FAM.leave=false;break;
+    case 'fxsheet':sheet='fx';break;
     case 'famjoin':famJoinCode((document.getElementById('fam-code')||{}).value);return;
     case 'famnew':famCreate();return;
     case 'famshare':famShare();return;
@@ -1792,7 +1804,7 @@ app.addEventListener('click',e=>{
     case 'newsDone':if(e.target.closest('[data-stop]')&&!e.target.closest('button'))return;sheet=null;newsAll=false;newsSeen=Math.max(newsSeen,+APPV||0);try{localStorage.setItem('cartas-seen',newsSeen)}catch(e){}break;
     case 'emotog':emoOpen=!emoOpen;break;
     case 'emo':emoOpen=false;throwEmo(t.dataset.v);break;
-    case 'buzz':cfg.buzz=t.dataset.v==='1';saveCfg();if(cfg.buzz)buzz(60);break;
+    case 'buzz':if(!canBuzz())break;cfg.buzz=t.dataset.v==='1';saveCfg();if(cfg.buzz)buzz(60);break;
     case 'party':cfg.party=t.dataset.v==='1';saveCfg();break;
     case 'feedback':sheet='feedback';showRules=false;fbSent=false;fbList=null;if(ON.db)ON.db.isAdmin().then(v=>{if(v!==!!ON.admin){ON.admin=v;fbList=null;if(sheet==='feedback')render()}});flushFeedback().then(()=>{if(isOwner()){fbList=null;if(sheet==='feedback')render()}});break;
     case 'fbsend':{const el=document.getElementById('fbtext');if(!sendFeedback(el&&el.value))return;fbNote='';fbSent=true;break}
