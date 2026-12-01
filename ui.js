@@ -410,7 +410,7 @@ function gamesHTML(){
     const t=d.status==='waiting'?`Waiting for players · code ${esc(d.code)}`:mine?'<i class="yt">Your turn</i>':`Waiting for ${esc((d.seats[d.state&&d.state.turn]||{}).name||'a player')}`;
     rows.push({k:mine?0:d.status==='waiting'?0.5:2,at:0,h:`<div class="grow ${mine?'yours':''}"><span class="gic g-${gm}">${GGLYPH[gm]}</span><span class="gt"><b>${GNAME[gm]} online${others.length?' with '+esc(others.join(', ')):''}</b><small>${t}</small></span><span class="gbt"><button class="tbgo" data-act="resume" data-code="${esc(d.code)}">${mine?'Play':'Open'}</button></span></div>`});
   });
-  if(!rows.length)return '';
+  if(!rows.length)return ON.mineErr?`<section class="tcard games"><div class="tchead"><span class="kicker">Your games</span><button class="link" data-act="retryMine">Try again</button></div><p class="note">Couldn't load your online games (${esc(ON.mineErr)}).</p></section>`:'';
   rows.sort((a,b)=>a.k-b.k||b.at-a.at);
   const shown=gamesAll?rows:rows.slice(0,3),more=rows.length-3;
   return `<section class="tcard games"><div class="tchead"><span class="kicker">Your games</span>${more>0?`<button class="link" data-act="gamesAll">${gamesAll?'Show less':'Show all '+rows.length}</button>`:''}</div>${shown.map(r=>r.h).join('')}</section>`;
@@ -639,6 +639,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [50,['Online games you made or joined are found again even if the list is slow, and if it cannot load you see why.']],
   [49,['The little house at the top of the table now says Leave. Tap it to step away. Your game waits for you on the home screen.']],
   [48,['A game you are still waiting on now shows at the top of Your games.']],
   [47,['Nine new endings when a game finishes: end credits, a champion belt, a high score screen, a mic drop, and for losing a Continue countdown, a sad trombone, a storm cloud, a tumbleweed and a record scratch.','Pick your favourites in Settings, or leave it on Surprise me. Tap to skip any of them.']],
@@ -1530,9 +1531,20 @@ function famPanelHTML(){
     <p class="note">Phone ID: <span class="famcode">${esc(ON.uid||'')}</span>${ON.admin?' · feedback inbox on':''}</p>
     <div class="seatrow"><span class="pos"><b>Leave family</b>Your games stay. You stop seeing the family leaderboard.</span><button class="btn ${FAM.leave?'danger':''}" data-act="famleave">${FAM.leave?'Tap again':'Leave'}</button></div></div>`;
 }
+function rememberCode(c){try{const a=JSON.parse(localStorage.getItem('cartas-oncodes')||'[]').filter(x=>x!==c);a.unshift(c);localStorage.setItem('cartas-oncodes',JSON.stringify(a.slice(0,8)))}catch(e){}}
 async function loadMine(){
   if(!ON.ready)return;
-  try{ON.mine=await ON.db.myGames();if(screen==='setup'){softRender();autoResume()}}catch(e){}
+  ON.mineErr='';
+  let list=[];
+  try{list=await ON.db.myGames()}catch(e){ON.mineErr=String(e&&e.message||e).slice(0,80)}
+  // Backup: codes this phone made or joined, in case the server's list missed one.
+  try{
+    const have=new Set(list.map(d=>d.code)),codes=JSON.parse(localStorage.getItem('cartas-oncodes')||'[]').filter(c=>!have.has(c));
+    const extra=await Promise.all(codes.map(c=>ON.db.doc('games/'+c).get().then(x=>x.exists?x.data():null).catch(()=>null)));
+    extra.forEach(d=>{if(d&&(d.status==='waiting'||d.status==='playing')&&(d.members||[]).includes(ON.uid))list.push(d)});
+    
+  }catch(e){}
+  ON.mine=list;if(screen==='setup'){softRender();autoResume()}
   loadInvites();
 }
 const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1564,7 +1576,7 @@ async function createOnline(){
       :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,pid:prof.pid,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false}:{uid:null,name:BOTS[i-1],bot:true});
     const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),arrisca:aOpts(),hints:hintCap(),bots:botLvl()}};
     startIfFull(d);
-    await ref.set(clean(d));ON.db.track(code);ON.mine=[clean(d)].concat((ON.mine||[]).filter(x=>x.code!==code));
+    await ref.set(clean(d));ON.db.track(code);ON.mine=[clean(d)].concat((ON.mine||[]).filter(x=>x.code!==code));rememberCode(code);
     loadNames();attach(ref);
   }catch(e){ON.msg=errMsg(e);render()}
 }
@@ -1590,7 +1602,7 @@ async function joinOnline(raw,seatChoice){
       startIfFull(d);d.rev=(d.rev||0)+1;d.updatedAt=Date.now();return d;
     });
     if(!res.committed){ON.msg=fail==='taken'?'Someone just took that seat. Try again.':'Couldn\'t join. Try again.';ON.pick=null;render();return}
-    ON.db.track(code);if(ON.famOK&&ON.db.dropInvite)ON.db.dropInvite(prof.pid,code);
+    ON.db.track(code);rememberCode(code);if(ON.famOK&&ON.db.dropInvite)ON.db.dropInvite(prof.pid,code);
     ON.pick=null;S=null;attach(ref);
     if(res.data&&res.data.state)setTimeout(notifyTurn,4000);
   }catch(e){ON.msg=errMsg(e);ON.pick=null;render()}
@@ -1797,6 +1809,7 @@ app.addEventListener('click',e=>{
       try{navigator.clipboard.writeText(code).then(done,fallback)}catch(err){fallback()}
       return}
     case 'leave':leaveOnline();return;
+    case 'retryMine':loadMine();return;
     case 'reveal':S.revealed=S.turn;resetSel();break;
     case 'take':{const p=S.hands[v].find(c=>c.id===sel.card);humanMove({type:'capture',card:p,items:[...sel.items]});return}
     case 'build':{const p=S.hands[v].find(c=>c.id===sel.card);const V=+t.dataset.v;const o=buildOptions(p,sel.items.map(id=>S.table.find(x=>x.id===id)),S.hands[v],v).find(x=>x.V===V);const bm={type:'build',card:p,items:[...sel.items],V,multiple:o.multiple};if(o.owner!=null)bm.owner=o.owner;humanMove(bm);return}
