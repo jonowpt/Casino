@@ -331,6 +331,12 @@ function invitePanelHTML(d){
     return `<div><span>${av(p.name)} ${esc(p.name)}</span>${s?`<small>${s==='ping'?'Invited, phone pinged':s==='sent'?'Invited, alerts off':s==='busy'?'Sending…':'Couldn\'t send'}${s==='ping'||s==='sent'?` <button class="link" data-act="uninvite" data-pid="${esc(p.pid)}">Cancel</button>`:''}</small>`:`<button class="chip" data-act="invite" data-pid="${esc(p.pid)}">Invite</button>`}</div>`}).join('')}</div>`;
 }
 let cancelArm=false;
+// Host only, while waiting: free up a seat someone took by mistake. They can join again and pick another.
+async function unseat(i){
+  if(!ON.ref||ON.seat!==0)return;
+  try{await ON.ref.transact(cur=>{const d=normalize(cur);if(d.status!=='waiting'||!d.seats[i]||!d.seats[i].uid||d.seats[i].bot)return undefined;
+    const u=d.seats[i].uid;d.seats[i]={uid:null,name:'',bot:false};d.members=d.members.filter(m=>m!==u);d.rev=(d.rev||0)+1;d.updatedAt=Date.now();return d})}catch(e){}
+}
 async function uninvite(pid){
   const d=ON.data;if(!d)return;
   await ON.db.dropInvite(pid,d.code);const st=ON.invited[d.code]||{};delete st[pid];render();
@@ -649,6 +655,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [62,['Host: you can remove someone from a seat while the game is waiting. A saved seat now also finds its person by name.']],
   [61,['The waiting screen warns you when someone is still on an old version of the app.']],
   [60,['When you start an online game you can pick who sits where: a bot, anyone with the code, or a family member by name. They get an invite straight away.']],
   [59,['You can sign in with Google to save your progress. Wipe your phone, get a new one, sign in and everything comes back. Playing without signing in still works.','Families you joined are listed so you can rejoin in one tap.']],
@@ -1298,7 +1305,7 @@ function onlineWaitHTML(){
   const d=ON.data;
   let inner;
   if(d&&d.status==='waiting'){
-    const rows=d.seats.map((x,i)=>`<div><span>${x.bot?esc(x.name):x.uid?esc(x.name)+((+x.av||0)<60?' <i class="oldv">needs the new version</i>':''):x.res?esc(x.rname||'Invited')+' <i>invited</i>':'<i>waiting…</i>'}</span><small>${i===ON.seat?'you':x.bot?'bot':d.n===4&&d.game!=='arrisca'?(i%2===ON.seat%2?'partner':'other team'):'opponent'}</small></div>`).join('');
+    const rows=d.seats.map((x,i)=>`<div><span>${x.bot?esc(x.name):x.uid?esc(x.name)+((+x.av||0)<60?' <i class="oldv">needs the new version</i>':''):x.res?esc(x.rname||'Invited')+' <i>invited</i>':'<i>waiting…</i>'}</span>${ON.seat===0&&i>0&&x.uid&&!x.bot?`<button class="link" data-act="unseat" data-i="${i}">Remove</button>`:''}<small>${i===ON.seat?'you':x.bot?'bot':d.n===4&&d.game!=='arrisca'?(i%2===ON.seat%2?'partner':'other team'):'opponent'}</small></div>`).join('');
     const fam=invitePanelHTML(d);
     inner=`${fam}
     <h3>${fam?'Or send the code':'Game code'}</h3><div class="code" id="game-code">${esc(d.code)}</div>
@@ -1713,9 +1720,10 @@ async function joinOnline(raw,seatChoice){
     let d=normalize(clean(s.data()));
     if(d.members.includes(ON.uid)){ON.pick=null;attach(ref);return}
     const nick=needNick();if(!nick)return;
-    const mineSeat=d.seats.findIndex(x=>!x.bot&&!x.uid&&x.res&&x.res===prof.pid);
+    const forMe=x=>x.res&&(x.res===prof.pid||(x.rname&&nameKey(x.rname)===nameKey(prof.name)));
+    const mineSeat=d.seats.findIndex(x=>!x.bot&&!x.uid&&forMe(x));
     if(mineSeat>=0&&seatChoice==null)seatChoice=mineSeat;
-    const open=d.seats.map((x,i)=>!x.bot&&!x.uid&&(!x.res||x.res===prof.pid)?i:-1).filter(i=>i>=0);
+    const open=d.seats.map((x,i)=>!x.bot&&!x.uid&&(!x.res||forMe(x))?i:-1).filter(i=>i>=0);
     if(!open.length){ON.msg=d.seats.some(x=>!x.bot&&!x.uid&&x.res)?'The open seats are saved for other people.':'That game is full.';ON.pick=null;render();return}
     if(seatChoice==null&&open.length>1&&d.n===4&&d.game!=='arrisca'){ON.pick={code,d,open};ON.msg='';render();return}
     const seat=seatChoice!=null?seatChoice:open[0];
@@ -1723,7 +1731,7 @@ async function joinOnline(raw,seatChoice){
     const res=await ref.transact(cur=>{
       fail='';const d=normalize(cur);
       if(d.members.includes(ON.uid))return d;
-      if(d.seats[seat].uid||d.seats[seat].bot||(d.seats[seat].res&&d.seats[seat].res!==prof.pid)){fail='taken';return undefined}
+      if(d.seats[seat].uid||d.seats[seat].bot||(d.seats[seat].res&&d.seats[seat].res!==prof.pid&&nameKey(d.seats[seat].rname||'')!==nameKey(prof.name))){fail='taken';return undefined}
       d.seats[seat]={uid:ON.uid,name:nick,pid:prof.pid,bot:false,av:+APPV||0};d.members=[...d.members,ON.uid];
       startIfFull(d);d.rev=(d.rev||0)+1;d.updatedAt=Date.now();return d;
     });
@@ -1868,6 +1876,7 @@ app.addEventListener('click',e=>{
     case 'human':cfg.seats[+t.dataset.i].human=t.dataset.v==='1';saveCfg();break;
     case 'onn':cfg.on.n=+t.dataset.v;saveCfg();break;
     case 'onperson':cfg.on.person[+t.dataset.i]=t.dataset.v==='1';saveCfg();break;
+    case 'unseat':unseat(+t.dataset.i);return;
     case 'oseat':ON.seatPick=+t.dataset.i;sheet='oseat';break;
     case 'oset':{const i=ON.seatPick,v=t.dataset.v;
       if(v==='bot'){cfg.on.person[i]=false;delete cfg.on.res[i]}
