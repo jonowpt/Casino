@@ -649,6 +649,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [61,['The waiting screen warns you when someone is still on an old version of the app.']],
   [60,['When you start an online game you can pick who sits where: a bot, anyone with the code, or a family member by name. They get an invite straight away.']],
   [59,['You can sign in with Google to save your progress. Wipe your phone, get a new one, sign in and everything comes back. Playing without signing in still works.','Families you joined are listed so you can rejoin in one tap.']],
   [58,['Settings shows your Phone ID at the bottom.']],
@@ -1297,7 +1298,7 @@ function onlineWaitHTML(){
   const d=ON.data;
   let inner;
   if(d&&d.status==='waiting'){
-    const rows=d.seats.map((x,i)=>`<div><span>${x.bot?esc(x.name):x.uid?esc(x.name):x.res?esc(x.rname||'Invited')+' <i>invited</i>':'<i>waiting…</i>'}</span><small>${i===ON.seat?'you':x.bot?'bot':d.n===4&&d.game!=='arrisca'?(i%2===ON.seat%2?'partner':'other team'):'opponent'}</small></div>`).join('');
+    const rows=d.seats.map((x,i)=>`<div><span>${x.bot?esc(x.name):x.uid?esc(x.name)+((+x.av||0)<60?' <i class="oldv">needs the new version</i>':''):x.res?esc(x.rname||'Invited')+' <i>invited</i>':'<i>waiting…</i>'}</span><small>${i===ON.seat?'you':x.bot?'bot':d.n===4&&d.game!=='arrisca'?(i%2===ON.seat%2?'partner':'other team'):'opponent'}</small></div>`).join('');
     const fam=invitePanelHTML(d);
     inner=`${fam}
     <h3>${fam?'Or send the code':'Game code'}</h3><div class="code" id="game-code">${esc(d.code)}</div>
@@ -1693,8 +1694,8 @@ async function createOnline(){
     for(let t=0;t<6;t++){code=mkCode();ref=ON.db.doc('games/'+code);const s=await ref.get();if(!s.exists)break}
     const n=cfg.on.n;
     const rs=i=>{const r=cfg.on.res[i];return r&&ON.famOK?{res:r.pid,rname:r.name}:{}};
-    const seats=n===2?[{uid:ON.uid,name:nick,pid:prof.pid,bot:false},{uid:null,name:'',bot:false,...rs(1)}]
-      :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,pid:prof.pid,bot:false}:cfg.on.person[i]?{uid:null,name:'',bot:false,...rs(i)}:{uid:null,name:BOTS[i-1],bot:true});
+    const seats=n===2?[{uid:ON.uid,name:nick,pid:prof.pid,bot:false,av:+APPV||0},{uid:null,name:'',bot:false,...rs(1)}]
+      :[0,1,2,3].map(i=>i===0?{uid:ON.uid,name:nick,pid:prof.pid,bot:false,av:+APPV||0}:cfg.on.person[i]?{uid:null,name:'',bot:false,...rs(i)}:{uid:null,name:BOTS[i-1],bot:true});
     const d={code,n,game:cfg.game,seats,members:[ON.uid],state:null,rev:0,status:'waiting',updatedAt:Date.now(),settings:{sweeps:cfg.sweeps,target:cfg.target,bisca:bOpts(),arrisca:aOpts(),hints:hintCap(),bots:botLvl()}};
     startIfFull(d);
     await ref.set(clean(d));ON.db.track(code);ON.mine=[clean(d)].concat((ON.mine||[]).filter(x=>x.code!==code));rememberCode(code);
@@ -1723,7 +1724,7 @@ async function joinOnline(raw,seatChoice){
       fail='';const d=normalize(cur);
       if(d.members.includes(ON.uid))return d;
       if(d.seats[seat].uid||d.seats[seat].bot||(d.seats[seat].res&&d.seats[seat].res!==prof.pid)){fail='taken';return undefined}
-      d.seats[seat]={uid:ON.uid,name:nick,pid:prof.pid,bot:false};d.members=[...d.members,ON.uid];
+      d.seats[seat]={uid:ON.uid,name:nick,pid:prof.pid,bot:false,av:+APPV||0};d.members=[...d.members,ON.uid];
       startIfFull(d);d.rev=(d.rev||0)+1;d.updatedAt=Date.now();return d;
     });
     if(!res.committed){ON.msg=fail==='taken'?'Someone just took that seat. Try again.':'Couldn\'t join. Try again.';ON.pick=null;render();return}
