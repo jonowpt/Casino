@@ -1,8 +1,8 @@
 // Bump VERSION on every release so phones pick up the new files.
 // cache:'reload' skips the browser HTTP cache, otherwise a new worker can store the old index.html.
-const VERSION = 'cartas-56';
-const SHELL = ['./', 'index.html', 'app.css?v=56', 'config.js?v=56', 'moments.js?v=56', 'logic.js?v=56', 'bisca.js?v=56', 'bisca-ui.js?v=56', 'arrisca.js?v=56', 'arrisca-ui.js?v=56', 'fx.js?v=56', 'celebrate.js?v=56', 'faces.js?v=56', 'ui.js?v=56', 'fb.js?v=56',
-  'manifest.webmanifest', 'icons/cartas-192.png', 'icons/cartas-562.png', 'icons/badge-96.png'];
+const VERSION = 'cartas-57';
+const SHELL = ['./', 'index.html', 'app.css?v=57', 'config.js?v=57', 'moments.js?v=57', 'logic.js?v=57', 'bisca.js?v=57', 'bisca-ui.js?v=57', 'arrisca.js?v=57', 'arrisca-ui.js?v=57', 'fx.js?v=57', 'celebrate.js?v=57', 'faces.js?v=57', 'ui.js?v=57', 'fb.js?v=57',
+  'manifest.webmanifest', 'icons/cartas-192.png', 'icons/cartas-572.png', 'icons/badge-96.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));

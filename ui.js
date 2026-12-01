@@ -648,6 +648,7 @@ function usageHTML(){
 
 /* ---------- what's new: pops up once on the home screen after an update ---------- */
 const NEWS=[
+  [57,['If your phone ever gets wiped, joining your family again rebuilds your wins from the shared games.']],
   [56,['The home screen fits on one screen now, no more scrolling.']],
   [55,['Swiping back now steps back one screen instead of closing the app. It only closes from the home screen.']],
   [54,['Settings now has a Check for updates button, and the app tells you when a new version is waiting.']],
@@ -806,12 +807,34 @@ function flushResults(){
     const ok=new Set(done.filter(Boolean));queueSave(queueLoad().filter(r=>!ok.has(r.gid)));tallyAt=0;loadBoard(true);
   });
 }
+// Personal record is kept on the phone, so if the phone was wiped, rebuild it from the family's shared results.
+function rebuildStats(){
+  if(!prof||!prof.stats||!board)return;
+  const fresh=()=>({solo:{p:0,w:0},team:{p:0,w:0},pass:{p:0,w:0},online:{p:0,w:0}});
+  const B={casino:fresh(),bisca:fresh(),arrisca:fresh()};
+  for(const r of allResults()){
+    const me=(r.players||[]).find(p=>p.human&&p.pid===prof.pid);if(!me||!B[r.game||'casino'])continue;
+    const humans=r.players.filter(p=>p.human).length,kind=r.online?'online':humans>1?'pass':r.teams?'team':'solo';
+    const b=B[r.game||'casino'][kind];b.p++;if(r.winner===me.unit)b.w++;
+  }
+  const st=prof.stats;let changed=false;
+  for(const g of ['casino','bisca','arrisca']){
+    const bk=g==='casino'?st:(st[g]||(st[g]=blankStats()));
+    for(const k of ['solo','team','pass','online']){
+      const c=B[g][k];
+      if(c.p>bk[k].p){bk[k].p=c.p;changed=true}
+      if(c.w>bk[k].w){bk[k].w=c.w;changed=true}
+    }
+  }
+  if(changed)saveProf();
+}
 function loadBoard(force){
   if(!ON.famOK||!ON.db.listResults||(!force&&Date.now()-boardAt<15000))return;boardAt=Date.now();loadNames();
   ON.db.listResults().then(rows=>{people=null;
     const m=new Map(rows.filter(Boolean).map(r=>[r.gid,r]));queueLoad().forEach(r=>{if(!m.has(r.gid))m.set(r.gid,r)});
     board=[...m.values()].sort((a,b)=>a.at-b.at);try{localStorage.setItem('cartas-board',JSON.stringify(board.slice(-400)))}catch(e){}
-    if((homeTab==='board'&&screen==='setup')||!prof)render();
+    try{rebuildStats()}catch(e){}
+    if((homeTab==='board'&&screen==='setup')||!prof||screen==='setup')render();
   }).catch(()=>{});
 }
 let boardFilter='all',boardView='table';
@@ -1784,7 +1807,7 @@ app.addEventListener('click',e=>{
     case 'famshare':famShare();return;
     case 'famleave':if(!FAM.leave){FAM.leave=true;break}famLeave();return;
     case 'famold':{const o=FAM.old;if(t.dataset.v==='1'&&o){FAM.busy=true;render();ON.db.bringOld(o.o).then(()=>{FAM.old=null;FAM.busy=false;loadNames();loadBoard(true);render()},e=>{FAM.busy=false;FAM.msg='Could not bring them over ('+((e&&(e.code||e.message))||'error')+').';render()});return}FAM.old=null;break}
-    case 'famme':{const a=FAM.ask;FAM.ask=null;if(t.dataset.v==='1'&&a&&prof){prof.was=[...new Set([...(prof.was||[]),nameKey(prof.name)])].slice(-10);prof.pid=a.pid;saveProf();ON.db.famTag(a.pid);people=null}break}
+    case 'famme':{const a=FAM.ask;FAM.ask=null;if(t.dataset.v==='1'&&a&&prof){prof.was=[...new Set([...(prof.was||[]),nameKey(prof.name)])].slice(-10);prof.pid=a.pid;saveProf();ON.db.famTag(a.pid);people=null;boardAt=0;loadBoard(true)}break}
     case 'face':faceDraft=Object.assign({},prof.face||genFace(prof.name));faceTab='h';sheet='face';break;
     case 'ftab':faceTab=t.dataset.v;break;
     case 'fpick':faceDraft[faceTab]=+t.dataset.v;break;
